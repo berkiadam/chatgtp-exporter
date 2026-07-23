@@ -9,7 +9,7 @@
 
 ---
 
-## Cycle 01 — Munkamenet-kezelés és interaktív bejelentkezés
+## Cycle 01 — Munkamenet-kezelés és interaktív bejelentkezés ✅ (kész)
 
 **Viselkedés:** A parancssori eszköz indításakor, ha nem talál érvényes munkamenetet (`auth_state.json`), egy látható (non-headless) Chromium böngészőt nyit meg a ChatGPT bejelentkező oldalával. Miután a felhasználó sikeresen bejelentkezett, a script kimenti a sütiket és a local storage tartalmát az `auth_state.json` fájlba, majd bezárja a böngészőt. Következő futtatáskor a script headless módban tölti be ezt az állapotot.
 
