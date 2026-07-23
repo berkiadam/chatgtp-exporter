@@ -1,0 +1,6 @@
+{
+  "backupDir": "./chatGTP-backup",
+  "maxChats": null,
+  "headless": true,
+  "authStatePath": "./auth_state.json"
+}
