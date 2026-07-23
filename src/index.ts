@@ -20,8 +20,9 @@ export function loadConfig(configPath: string = 'config.json'): AuthConfig {
       ...defaults,
       ...parsed,
     };
-  } catch (error: any) {
-    throw new Error(`Failed to load or parse configuration: ${error.message}`);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to load or parse configuration: ${message}`);
   }
 }
 
@@ -30,8 +31,9 @@ async function main() {
     const config = loadConfig();
     console.log(`Loaded configuration. Headless: ${config.headless}, AuthState: ${config.authStatePath}`);
     await handleAuthentication(config);
-  } catch (err: any) {
-    console.error(`Error: ${err.message}`);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`Error: ${message}`);
     process.exit(1);
   }
 }
