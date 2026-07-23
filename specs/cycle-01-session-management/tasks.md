@@ -29,11 +29,11 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Hitelesítés és munkamenet-kezelés E2E (TDD)
 
-- [ ] T012 [RED] Írd meg a teszteket in-process hívásokkal és vi.mock('playwright') használatával (TC-01-04 - TC-01-08) — `../../test/e2e/auth-session.test.ts`
-- [ ] T013 [GREEN] Implementáld a munkamenet-ellenőrzést és interaktív bejelentkezést (`timeoutMs` támogatással) az src/auth.ts fájlban — `../../src/auth.ts`
-- [ ] T014 Hozd létre a teszt futtató shell scriptet — `../../test/e2e/cycle-01-auth-session.sh`
-- [ ] T015 [CHECK] Futtasd a hitelesítési E2E teszteket: `./test/e2e/cycle-01-auth-session.sh`
-- [ ] T016 [CHECK] Futtasd a teljes teszt suite-ot és típusellenőrzést: `npm run typecheck && ./test/e2e/cycle-01-auth-session.sh`
+- [x] T012 [RED] Írd meg a teszteket in-process hívásokkal és vi.mock('playwright') használatával (TC-01-04 - TC-01-08) — `../../test/e2e/auth-session.test.ts`
+- [x] T013 [GREEN] Implementáld a munkamenet-ellenőrzést és interaktív bejelentkezést (`timeoutMs` támogatással) az src/auth.ts fájlban — `../../src/auth.ts`
+- [x] T014 Hozd létre a teszt futtató shell scriptet — `../../test/e2e/cycle-01-auth-session.sh`
+- [x] T015 [CHECK] Futtasd a hitelesítési E2E teszteket: `./test/e2e/cycle-01-auth-session.sh`
+- [x] T016 [CHECK] Futtasd a teljes teszt suite-ot és típusellenőrzést: `npm run typecheck && ./test/e2e/cycle-01-auth-session.sh`
 
 ## Dokumentáció
 
