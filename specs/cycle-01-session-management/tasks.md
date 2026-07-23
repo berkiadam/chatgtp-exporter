@@ -23,9 +23,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Konfiguráció betöltése (TDD)
 
-- [ ] T009 [RED] Írd meg a konfiguráció betöltésének unit tesztjeit (TC-01-01, TC-01-02) — `../../test/unit/config.test.ts`
-- [ ] T010 [GREEN] Implementáld a config.json beolvasását az src/index.ts-ben — `../../src/index.ts`
-- [ ] T011 [CHECK] Futtasd a konfigurációs unit teszteket: `npx vitest run test/unit/config.test.ts`
+- [x] T009 [RED] Írd meg a konfiguráció betöltésének unit tesztjeit (TC-01-01, TC-01-02) — `../../test/unit/config.test.ts`
+- [x] T010 [GREEN] Implementáld a config.json beolvasását az src/index.ts-ben — `../../src/index.ts`
+- [x] T011 [CHECK] Futtasd a konfigurációs unit teszteket: `npx vitest run test/unit/config.test.ts`
 
 ## Hitelesítés és munkamenet-kezelés E2E (TDD)
 
