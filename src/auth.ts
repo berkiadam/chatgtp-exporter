@@ -41,7 +41,10 @@ export async function validateSession(authStatePath: string, headless: boolean):
       args: ['--disable-blink-features=AutomationControlled'],
       ignoreDefaultArgs: ['--enable-automation']
     });
-    const context = await browser.newContext({ storageState: authStatePath });
+    const context = await browser.newContext({
+      storageState: authStatePath,
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36'
+    });
     
     // Override navigator.webdriver to bypass basic bot check
     await context.addInitScript(() => {
@@ -92,7 +95,9 @@ export async function runInteractiveLogin(authStatePath: string, timeoutMs: numb
     args: ['--disable-blink-features=AutomationControlled'],
     ignoreDefaultArgs: ['--enable-automation']
   });
-  const context = await browser.newContext();
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36'
+  });
   
   // Override navigator.webdriver to bypass basic bot check
   await context.addInitScript(() => {
