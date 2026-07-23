@@ -16,6 +16,7 @@ vi.mock('playwright', () => {
   const mockContext = {
     newPage: vi.fn().mockResolvedValue(mockPage),
     storageState: vi.fn(),
+    addInitScript: vi.fn().mockResolvedValue(undefined),
     close: vi.fn(),
   };
 

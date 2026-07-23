@@ -35,9 +35,19 @@ export async function validateSession(authStatePath: string, headless: boolean):
 
   let browser;
   try {
-    // Launch headless browser to validate session in the background
-    browser = await chromium.launch({ headless });
+    // Launch headless browser to validate session in the background with anti-bot settings
+    browser = await chromium.launch({
+      headless,
+      args: ['--disable-blink-features=AutomationControlled'],
+      ignoreDefaultArgs: ['--enable-automation']
+    });
     const context = await browser.newContext({ storageState: authStatePath });
+    
+    // Override navigator.webdriver to bypass basic bot check
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+    });
+
     const page = await context.newPage();
     
     // Navigate to chatgpt main page
@@ -76,9 +86,19 @@ export async function validateSession(authStatePath: string, headless: boolean):
 export async function runInteractiveLogin(authStatePath: string, timeoutMs: number = 300000): Promise<void> {
   console.log('Interaktív bejelentkezés indítása... Kérjük, jelentkezzen be a megnyíló böngészőablakban.');
   
-  // Interactive login must always be non-headless
-  const browser = await chromium.launch({ headless: false });
+  // Interactive login must always be non-headless and use anti-bot settings
+  const browser = await chromium.launch({
+    headless: false,
+    args: ['--disable-blink-features=AutomationControlled'],
+    ignoreDefaultArgs: ['--enable-automation']
+  });
   const context = await browser.newContext();
+  
+  // Override navigator.webdriver to bypass basic bot check
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+  });
+
   const page = await context.newPage();
 
   try {
