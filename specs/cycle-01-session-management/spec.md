@@ -1,6 +1,6 @@
 # Cycle 01: Munkamenet-kezelés és interaktív bejelentkezés
 
-**Státusz:** `Tervezésre kész`
+**Státusz:** `Kész`
 
 ## Célkitűzés
 
@@ -163,12 +163,12 @@ Mivel a ciklus az interaktív és háttérben futó böngésző folyamatokat kez
 
 ## Definition of done
 
-- [ ] A parancssor indításakor a `config.json` beállításai helyesen beolvasásra kerülnek.
-- [ ] Ha nincs `auth_state.json`, a böngésző non-headless módban nyílik meg a `https://chatgpt.com/` címen.
-- [ ] Sikeres bejelentkezés után a munkamenet adatai (sütik és local storage) a megadott `authStatePath` útvonalra mentésre kerülnek.
-- [ ] Ha van érvényes `auth_state.json`, a böngésző headless módban indul el, és a ChatGPT főoldala hitelesítve töltődik be.
-- [ ] Ha a munkamenet lejárt (401-es hiba lép fel), a script figyelmeztet, majd automatikusan átvált interaktív bejelentkezésre.
-- [ ] Ha a felhasználó megszakítja a bejelentkezést a böngésző bezárásával, a script tisztán bezáródik és nem-nulla exit kóddal lép ki.
-- [ ] Ha a bejelentkezés nem sikeres 5 percen belül, a script bezárja a böngészőt, hibaüzenettel és nem-nulla exit kóddal leáll.
-- [ ] Legalább egy E2E szintű elfogadási teszt sikeresen lefut, amely szimulálja az interaktív bejelentkezési flow-t és a headless indítást.
-- [ ] Mivel ez a projekt első fejlesztési ciklusa, regressziós tesztek futtatása nem szükséges (nincs meglévő kódbázis, amit regresszió érinthetne).
+- [x] A parancssor indításakor a `config.json` beállításai helyesen beolvasásra kerülnek.
+- [x] Ha nincs `auth_state.json`, a böngésző non-headless módban nyílik meg a `https://chatgpt.com/` címen.
+- [x] Sikeres bejelentkezés után a munkamenet adatai (sütik és local storage) a megadott `authStatePath` útvonalra mentésre kerülnek.
+- [x] Ha van érvényes `auth_state.json`, a böngésző headless módban indul el, és a ChatGPT főoldala hitelesítve töltődik be.
+- [x] Ha a munkamenet lejárt (401-es hiba lép fel), a script figyelmeztet, majd automatikusan átvált interaktív bejelentkezésre.
+- [x] Ha a felhasználó megszakítja a bejelentkezést a böngésző bezárásával, a script tisztán bezáródik és nem-nulla exit kóddal lép ki.
+- [x] Ha a bejelentkezés nem sikeres 5 percen belül, a script bezárja a böngészőt, hibaüzenettel és nem-nulla exit kóddal leáll.
+- [x] Legalább egy E2E szintű elfogadási teszt sikeresen lefut, amely szimulálja az interaktív bejelentkezési flow-t és a headless indítást.
+- [x] Mivel ez a projekt első fejlesztési ciklusa, regressziós tesztek futtatása nem szükséges (nincs meglévő kódbázis, amit regresszió érinthetne).

@@ -1,6 +1,6 @@
 # Cycle 01: Munkamenet-kezelés és interaktív bejelentkezés — Plan
 
-**Státusz:** `Task írásra kész`
+**Státusz:** `Kész`
 
 ## Cél és megközelítés
 

@@ -1,6 +1,6 @@
 # Cycle 01: Munkamenet-kezelés és interaktív bejelentkezés — Tasks
 
-**Státusz:** `Validálásra kész`
+**Státusz:** `Kész`
 
 ## Prerequisite dokumentumok
 

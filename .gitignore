@@ -5,3 +5,4 @@ auth_state.json
 chatGTP-backup/
 dist/
 *.log
+*.har
