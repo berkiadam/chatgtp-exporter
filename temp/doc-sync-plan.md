@@ -34,7 +34,7 @@
 
 ### D. Commit
 
-- [ ] D01 — `docs-generated/` mappa commitálása a ciklus branchére.
+- [x] D01 — `docs-generated/` mappa commitálása a ciklus branchére — **DONE** (0f0d2df)
 
 ---
 
