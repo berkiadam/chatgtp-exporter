@@ -12,14 +12,14 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Alapkonfiguráció és függőségek
 
-- [ ] T001 Hozd létre a package.json fájlt a függőségekkel és scriptekkel — `../../package.json`
-- [ ] T002 Futtasd a csomagok telepítését: `npm install`
-- [ ] T003 Hozd létre a .gitignore fájlt a biztonsági és dependency kizárásokkal (auth_state.json, node_modules, chatGTP-backup, teszt variációk) — `../../.gitignore`
-- [ ] T004 Telepítsd a Playwright Chromium böngészőt: `npx playwright install chromium`
-- [ ] T005 Hozd létre a tsconfig.json fájlt a compiler beállításokkal — `../../tsconfig.json`
-- [ ] T006 Hozd létre a config.json-t az alapbeállításokkal — `../../config.json`
-- [ ] T007 Hozd létre a stubs/üres src/index.ts és src/auth.ts fájlokat a típusellenőrzés elindulásához — `../../src/index.ts`, `../../src/auth.ts`
-- [ ] T008 [CHECK] Futtasd a típusellenőrzést a projekt beállításainak ellenőrzésére: `npm run typecheck`
+- [x] T001 Hozd létre a package.json fájlt a függőségekkel és scriptekkel — `../../package.json`
+- [x] T002 Futtasd a csomagok telepítését: `npm install`
+- [x] T003 Hozd létre a .gitignore fájlt a biztonsági és dependency kizárásokkal (auth_state.json, node_modules, chatGTP-backup, teszt variációk) — `../../.gitignore`
+- [x] T004 Telepítsd a Playwright Chromium böngészőt: `npx playwright install chromium`
+- [x] T005 Hozd létre a tsconfig.json fájlt a compiler beállításokkal — `../../tsconfig.json`
+- [x] T006 Hozd létre a config.json-t az alapbeállításokkal — `../../config.json`
+- [x] T007 Hozd létre a stubs/üres src/index.ts és src/auth.ts fájlokat a típusellenőrzés elindulásához — `../../src/index.ts`, `../../src/auth.ts`
+- [x] T008 [CHECK] Futtasd a típusellenőrzést a projekt beállításainak ellenőrzésére: `npm run typecheck`
 
 ## Konfiguráció betöltése (TDD)
 
