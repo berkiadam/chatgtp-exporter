@@ -1,6 +1,6 @@
 # Cycle 01: Munkamenet-kezelés és interaktív bejelentkezés — Tasks
 
-**Státusz:** `Piszkozat [analyze-loop]`
+**Státusz:** `Implementálásra kész`
 
 ## Prerequisite dokumentumok
 

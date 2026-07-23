@@ -1,6 +1,6 @@
 # Cycle 01: Munkamenet-kezelés és interaktív bejelentkezés — Plan
 
-**Státusz:** `Task írásra kész [analyze-loop]`
+**Státusz:** `Task írásra kész`
 
 ## Cél és megközelítés
 
@@ -66,9 +66,10 @@ A parancssori exportáló eszköz hitelesítési folyamatának biztosítása Typ
   - `export async function handleAuthentication(config: AuthConfig, timeoutMs?: number): Promise<void>`
     - Fő vezérlő flow. Ellenőrzi a session-t, szükség szerint elindítja az interaktív belépést.
   - `export async function validateSession(authStatePath: string, headless: boolean): Promise<boolean>`
-    - Betölti a mentett állapotot (ha létezik), elindít egy headless böngészőt.
+    - Betölti a mentett állapotot (ha létezik), és elindítja a böngészőt a megadott `headless` paraméternek megfelelő módban (headless vagy non-headless).
     - Navigál a `https://chatgpt.com/` címre.
     - A lap kontextusában lekérdezi a `/api/auth/session` végpontot. Ha a válasz státusza 200 és tartalmaz érvényes felhasználót, a session érvényes. Ha 401/403 vagy átirányít a `/auth/login` címre, a session érvénytelen.
+    - A böngészőt és annak kontextusát egy `finally` blokkban kötelezően be kell zárni a munkamenet validációja után, hogy elkerüljük az erőforrás-szivárgást és a zombi Playwright-folyamatok kialakulását.
   - `export async function runInteractiveLogin(authStatePath: string, timeoutMs: number = 300000): Promise<void>`
     - Non-headless Chromium-ot indít.
     - Navigál a `https://chatgpt.com/` címre.

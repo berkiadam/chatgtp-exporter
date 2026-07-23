@@ -1,6 +1,6 @@
 # Cycle 01: Munkamenet-kezelés és interaktív bejelentkezés
 
-**Státusz:** `Tervezésre kész [analyze-loop]`
+**Státusz:** `Tervezésre kész`
 
 ## Célkitűzés
 
