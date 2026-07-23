@@ -1,10 +1,44 @@
-import { handleAuthentication } from './auth.js';
+import * as fs from 'fs';
+import { handleAuthentication, AuthConfig } from './auth.js';
 
-async function main() {
-  console.log("ChatGTP Exporter starting...");
+export function loadConfig(configPath: string = 'config.json'): AuthConfig {
+  const defaults: AuthConfig = {
+    backupDir: './chatGTP-backup',
+    maxChats: null,
+    headless: true,
+    authStatePath: './auth_state.json',
+  };
+
+  if (!fs.existsSync(configPath)) {
+    return defaults;
+  }
+
+  try {
+    const content = fs.readFileSync(configPath, 'utf-8');
+    const parsed = JSON.parse(content);
+    return {
+      ...defaults,
+      ...parsed,
+    };
+  } catch (error: any) {
+    throw new Error(`Failed to load or parse configuration: ${error.message}`);
+  }
 }
 
-main().catch(err => {
-  console.error(err);
-  process.exit(1);
-});
+async function main() {
+  try {
+    const config = loadConfig();
+    console.log(`Loaded configuration. Headless: ${config.headless}, AuthState: ${config.authStatePath}`);
+    await handleAuthentication(config);
+  } catch (err: any) {
+    console.error(`Error: ${err.message}`);
+    process.exit(1);
+  }
+}
+
+if (!process.env.VITEST) {
+  main().catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
+}
