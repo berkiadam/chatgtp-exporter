@@ -1,6 +1,6 @@
 # Cycle 01: Munkamenet-kezelés és interaktív bejelentkezés
 
-**Státusz:** `Tervezésre kész`
+**Státusz:** `Tervezésre kész [analyze-loop]`
 
 ## Célkitűzés
 
@@ -46,13 +46,13 @@ A parancssori script a gyökérben található `config.json` fájlból olvassa b
 }
 ```
 
-### 2. Parancssori Belépési Pont (`index.js`)
+### 2. Parancssori Belépési Pont (`src/index.ts`)
 - Beolvassa a `config.json` beállításait.
-- Meghívja a munkamenet-ellenőrző és -kezelő modult (`src/auth.js`).
+- Meghívja a munkamenet-ellenőrző és -kezelő modult (`src/auth.ts`).
 - Ha a munkamenet érvényes, elindítja a Playwright-ot a konfiguráció szerinti `headless` módban, betöltve a mentett session állapotot.
 - Ha a munkamenet hiányzik vagy érvénytelen, elindítja az interaktív bejelentkezést.
 
-### 3. Munkamenet-kezelő Modul (`src/auth.js`)
+### 3. Munkamenet-kezelő Modul (`src/auth.ts`)
 - Felelős a session betöltéséért, validálásáért és mentéséért.
 - **Validáció:**
   - Ha az `authStatePath` útvonalon nem létezik fájl, a munkamenet érvénytelen (hiányzik).
@@ -157,7 +157,7 @@ Mivel a ciklus az interaktív és háttérben futó böngésző folyamatokat kez
 ## Kockázatok
 
 - **Cloudflare Bot Detection:** A Playwright indítási paraméterei miatt a Cloudflare blokkolhatja a böngészőt.
-  - *Kezelés:* Az interaktív bejelentkezésnél a felhasználó maga oldja meg a captcha-t, a Playwright persistent context pedig megőrzi az ujjlenyomatot.
+  - *Kezelés:* Az interaktív bejelentkezésnél a felhasználó maga oldja meg a captcha-t, a .json alapú storageState() mentése és visszatöltése pedig megőrzi a munkamenet állapotát.
 - **Munkamenet mentési formátum változása:** Ha a Playwright frissül és megváltozik a `storageState()` kimeneti formátuma.
   - *Kezelés:* Fix Playwright verzió rögzítése a `package.json`-ban.
 
