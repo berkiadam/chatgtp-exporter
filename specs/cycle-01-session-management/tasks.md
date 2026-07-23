@@ -37,4 +37,4 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Dokumentáció
 
-- [ ] TLAST1 Hozd létre a README.md fájlt a használati útmutatóval — `../../README.md`
+- [x] TLAST1 Hozd létre a README.md fájlt a használati útmutatóval — `../../README.md`
