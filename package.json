@@ -1,0 +1,21 @@
+{
+  "name": "chatgtp-exporter",
+  "version": "1.0.0",
+  "description": "ChatGPT conversation and project exporter",
+  "main": "src/index.ts",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0",
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.9",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

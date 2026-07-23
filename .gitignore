@@ -1,1 +1,8 @@
 .agents/*
+node_modules/
+auth_state.json
+*auth_state*.json
+chatGTP-backup/
+dist/
+*.log
+*.har
