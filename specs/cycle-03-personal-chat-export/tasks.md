@@ -24,9 +24,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## API kliens bővítése és Koordinátor implementálása
 
-- [ ] T007         Implementáld a `fetchConversationsPage` API kliens függvényt — `../../src/api-client.ts`
-- [ ] T008         Implementáld a csevegés mentést koordináló `exportPersonalChats` funkciót — `../../src/backup.ts`
-- [ ] T009 [CHECK] Futtasd: `npm run typecheck`
+- [x] T007         Implementáld a `fetchConversationsPage` API kliens függvényt — `../../src/api-client.ts`
+- [x] T008         Implementáld a csevegés mentést koordináló `exportPersonalChats` funkciót — `../../src/backup.ts`
+- [x] T009 [CHECK] Futtasd: `npm run typecheck`
 
 ## Integrációs és E2E tesztek megírása
 

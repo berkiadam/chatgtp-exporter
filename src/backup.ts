@@ -1,0 +1,106 @@
+import { Page } from 'playwright';
+import { AuthConfig } from './auth.js';
+import { fetchConversation, fetchConversationsPage } from './api-client.js';
+import { convertToMarkdown } from './markdown-converter.js';
+import { backupExistingChats, saveMarkdownChat } from './file-manager.js';
+
+export interface BackupSummary {
+  listed: number;
+  saved: number;
+  failed: number;
+}
+
+/**
+ * Coordinates the personal chats export process, including pagination, delays, file saving, and error handling.
+ */
+export async function exportPersonalChats(config: AuthConfig, page: Page): Promise<BackupSummary> {
+  // First, back up any existing markdown files to a timestamped folder
+  await backupExistingChats(config.backupDir);
+
+  let listed = 0;
+  let saved = 0;
+  let failed = 0;
+  let offset = 0;
+  const limit = 28;
+  let finished = false;
+
+  while (!finished) {
+    let response;
+    try {
+      response = await fetchConversationsPage(page, offset, limit);
+    } catch (err: any) {
+      // Propagate authentication errors to trigger re-auth in the main CLI process
+      if (
+        err.message.includes('401') ||
+        err.message.includes('403') ||
+        err.message.includes('Unauthorized') ||
+        err.message.includes('Forbidden')
+      ) {
+        throw err;
+      }
+      throw err;
+    }
+
+    const items = response.items || [];
+    if (items.length === 0) {
+      finished = true;
+      break;
+    }
+
+    for (const item of items) {
+      // Check if we reached the maximum chats limit
+      if (config.maxChats !== null && saved + failed >= config.maxChats) {
+        finished = true;
+        break;
+      }
+
+      listed++;
+
+      // Enforce a 1000ms delay between consecutive conversation fetches
+      if (listed > 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+
+      try {
+        const chatJson = await fetchConversation(page, item.id);
+        
+        // Generate local save timestamp (YYYY-MM-DD HH:mm)
+        const now = new Date();
+        const localTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        
+        const markdown = convertToMarkdown(chatJson, localTime);
+        
+        // Save the markdown file under index (saved + 1)
+        await saveMarkdownChat(config.backupDir, saved + 1, item.title || 'Untitled', markdown);
+        saved++;
+      } catch (err: any) {
+        // Propagate authentication errors immediately
+        if (
+          err.message.includes('401') ||
+          err.message.includes('403') ||
+          err.message.includes('Unauthorized') ||
+          err.message.includes('Forbidden')
+        ) {
+          throw err;
+        }
+
+        // Log other errors and increment failure count, continuing execution
+        console.error(`Failed to export conversation "${item.title || 'Untitled'}" (ID: ${item.id}): ${err.message}`);
+        failed++;
+      }
+    }
+
+    if (finished) {
+      break;
+    }
+
+    offset += limit;
+
+    // Stop if we reached the end of the total items
+    if (items.length < limit || (response.total !== undefined && offset >= response.total)) {
+      finished = true;
+    }
+  }
+
+  return { listed, saved, failed };
+}
