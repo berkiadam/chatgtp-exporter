@@ -135,3 +135,19 @@ A script fejlesztése az alábbi lépésekben fog történni:
 5. **Konvertáló Motor:** A ChatGPT JSON válaszainak lefordítása tiszta Markdown formátumra, a csatolmányok letöltésének kezelése.
 6. **Inkrementális Logika:** A meglévő mentések ellenőrzése és csak a változások letöltése.
 7. **Hibakezelés és Rate Limiting:** A ChatGPT API sebességkorlátainak (rate limit) tiszteletben tartása (késleltetések beépítése az API hívások közé) és a hálózati hibák kezelése.
+
+## 8. Ciklus 03: Személyes Csevegések Exportálása (Implementált Modulok)
+
+Ez a ciklus hozzáadta a személyes csevegések lapozott lekérdezését és a Markdown formátumban való mentésüket az alábbi új modulokkal:
+
+### 1. Markdown Konverter (`src/markdown-converter.ts`)
+- **`sanitizeFilename(title: string): string`**: Tisztítja a csevegések címét a nem engedélyezett fájlrendszer-karakterek (`\ / : * ? " < > | !`) eltávolításával, felesleges kötőjelek/szóközök összevonásával. Fallbackként `"untitled"` nevet ad vissza.
+- **`convertToMarkdown(conversationJson: any, localSaveTime: string): string`**: Bejárja a csevegés gráfját a `current_node`-tól visszafelé a parent mutatókat követve, megfordítja a sorrendet időrendivé, kiszűri a `user` és `assistant` üzeneteket, behelyettesíti a nem-szöveges elemeket `[Csatolmány: <név_vagy_id>]` jelöléssel, és YAML frontmattert generál (`conversation_id`, `created_at`, `model`).
+
+### 2. Fájlkezelő (`src/file-manager.ts`)
+- **`backupExistingChats(backupDir: string): Promise<void>`**: Ha vannak korábbi `.md` fájlok a `chats/` gyökerében, átmozgatja őket a `chats/backup/<YYYY-MM-DD_HH-mm-ss>/` mappába (helyi időbélyeggel). Az `attachments/` és `backup/` mappák tartalmát érintetlenül hagyja.
+- **`saveMarkdownChat(backupDir: string, index: number, title: string, content: string): Promise<string>`**: Lowercase-re és ékezetmentesre normalizálja a címet, majd menti a csevegést sorszámozva (pl. `001-<cím>.md`) UTF-8-ban.
+
+### 3. Mentési Koordinátor (`src/backup.ts`)
+- **`exportPersonalChats(config: AuthConfig, page: Page): Promise<BackupSummary>`**: Elvégzi a rotációs mentést, majd lapozva (`offset` és `limit=28` használatával) lekéri a csevegések listáját. Fixen 1000 ms késleltetést tart az egyedi csevegések lekérése előtt. Kezeli a hálózati és parsing hibákat, a 401/403 hitelesítési hibákat pedig továbbdobja a hívónak.
+

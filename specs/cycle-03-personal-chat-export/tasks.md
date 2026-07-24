@@ -47,5 +47,5 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Dokumentáció
 
-- [ ] TLAST1       Frissítsd a projekt README fájlját az export parancs bemutatásával — `../../README.md` ⟂ TLAST2
-- [ ] TLAST2       Frissítsd a technikai specifikációt az új modulok leírásával — `../../LLD.md` ⟂ TLAST1
+- [x] TLAST1       Frissítsd a projekt README fájlját az export parancs bemutatásával — `../../README.md` ⟂ TLAST2
+- [x] TLAST2       Frissítsd a technikai specifikációt az új modulok leírásával — `../../LLD.md` ⟂ TLAST1
