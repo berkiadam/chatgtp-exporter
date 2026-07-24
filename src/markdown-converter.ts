@@ -104,7 +104,14 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
       return null;
     }
     
-    return `### ${roleLabel}\n${contentStr}`;
+    // Balance code blocks: if the message has an unclosed code block, auto-close it
+    let balancedContent = contentStr;
+    const backticks = balancedContent.match(/```/g) || [];
+    if (backticks.length % 2 !== 0) {
+      balancedContent += '\n```';
+    }
+    
+    return `### ${roleLabel}\n${balancedContent}`;
   }).filter((msg): msg is string => msg !== null);
   
   const rawMd = formattedMessages.join('\n\n---\n\n') + '\n';

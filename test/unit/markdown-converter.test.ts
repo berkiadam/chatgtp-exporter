@@ -251,5 +251,32 @@ describe('Markdown Converter Unit Tests', () => {
       expect(markdown).toContain('Hope this helps.');
       expect(markdown).not.toContain(':::');
     });
+
+    it('TC-03-14: should auto-close unclosed code blocks at the end of messages', () => {
+      const mockConversation = {
+        id: 'conv-1',
+        title: 'Unclosed Code Block Chat',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'assistant' },
+              content: {
+                parts: [
+                  'Here is some code:\n```javascript\nconsole.log("hello");\n// forgot to close'
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
+      expect(markdown).toContain('// forgot to close\n```');
+    });
   });
 });
