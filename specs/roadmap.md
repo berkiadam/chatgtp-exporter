@@ -44,7 +44,7 @@
 
 ---
 
-## Cycle 03 — Csevegéslista lekérése és személyes chatek mentése Markdown formátumban
+## Cycle 03 — Csevegéslista lekérése és személyes chatek mentése Markdown formátumban ✅ (kész)
 
 **Viselkedés:** A script lekéri a személyes csevegések listáját az API-ról (a `maxChats` konfigurált limitig), és mindegyikből elkészíti a formázott Markdown fájlt a `chats/` mappába. A fájlok neve sorszámozott (pl. `001-cseveges-cime.md`), a ChatGPT sidebarjában látható sorrendet (legújabb az alacsonyabb sorszám) követve. Csak az aktív üzenet-ágat menti le, YAML frontmatterrel a fájlok elején.
 
