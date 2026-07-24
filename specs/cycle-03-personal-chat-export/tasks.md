@@ -18,9 +18,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Segédmodulok implementálása (GREEN fázis)
 
-- [ ] T004 [GREEN] Implementáld a `convertToMarkdown` és `sanitizeFilename` funkciókat — `../../src/markdown-converter.ts` ⟂ T005
-- [ ] T005 [GREEN] Implementáld a `backupExistingChats` és `saveMarkdownChat` funkciókat — `../../src/file-manager.ts` ⟂ T004
-- [ ] T006 [CHECK] Futtasd: `npx vitest run test/unit/markdown-converter.test.ts test/unit/file-manager.test.ts`
+- [x] T004 [GREEN] Implementáld a `convertToMarkdown` és `sanitizeFilename` funkciókat — `../../src/markdown-converter.ts` ⟂ T005
+- [x] T005 [GREEN] Implementáld a `backupExistingChats` és `saveMarkdownChat` funkciókat — `../../src/file-manager.ts` ⟂ T004
+- [x] T006 [CHECK] Futtasd: `npx vitest run test/unit/markdown-converter.test.ts test/unit/file-manager.test.ts`
 
 ## API kliens bővítése és Koordinátor implementálása
 

@@ -218,7 +218,7 @@ describe('Markdown Converter Unit Tests', () => {
       };
 
       const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
-      expect(markdown).toContain('Here is my image: [Csatolmány: my_cat.png] and another: [Csatolmány: file-abc]');
+      expect(markdown).toContain('Here is my image: [Csatolmány: my_cat.png] and another: [Csatolmány: file-xyz]');
     });
   });
 });
