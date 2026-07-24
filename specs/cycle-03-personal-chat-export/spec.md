@@ -1,6 +1,6 @@
 # Cycle 03: Csevegéslista lekérése és személyes chatek mentése Markdown formátumban
 
-**Státusz:** `Kész`
+**Státusz:** `Piszkozat`
 
 
 ## Célkitűzés

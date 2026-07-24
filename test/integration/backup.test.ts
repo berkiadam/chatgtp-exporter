@@ -300,4 +300,65 @@ describe('Backup Coordinator Integration Tests', () => {
     expect(savedFiles[0]).toBe('001-chat-1-success.md');
     expect(savedFiles[1]).toBe('002-chat-3-success.md');
   });
+
+  it('TC-03-12b: Excludes project-associated conversations - should skip items with a g-p- conversation_template_id', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: null,
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    // Page 1: one personal chat + one project chat that "slipped through" the API filter.
+    await page.route(/.*backend-api\/conversations\?offset=0.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            { id: 'chat-1', title: 'Personal Chat', create_time: 1700000000 },
+            { id: 'chat-2', title: 'Project Chat', create_time: 1700000001, conversation_template_id: 'g-p-abc123' }
+          ],
+          total: 2,
+          limit: 28,
+          offset: 0
+        })
+      });
+    });
+
+    // Page 2: no more items, ends pagination regardless of the listed/total bookkeeping.
+    await page.route(/.*backend-api\/conversations\?offset=28.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 2, limit: 28, offset: 28 })
+      });
+    });
+
+    await page.route(/.*backend-api\/conversation\/chat-1$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-1', 'Personal Chat'))
+      });
+    });
+
+    // If the client-side filter fails to skip the project chat, this route would be hit
+    // and the test would still pass on count alone, so we assert on file names too.
+    await page.route(/.*backend-api\/conversation\/chat-2$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-2', 'Project Chat'))
+      });
+    });
+
+    const summary = await exportPersonalChats(config, page);
+
+    expect(summary).toEqual({ listed: 1, saved: 1, failed: 0 });
+
+    const savedFiles = fs.readdirSync(path.join(tempBackupDir, 'chats')).filter(f => f.endsWith('.md'));
+    expect(savedFiles.length).toBe(1);
+    expect(savedFiles[0]).toBe('001-personal-chat.md');
+  });
 });

@@ -35,21 +35,10 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
   // Reverse the path to process messages in chronological order (root to leaf)
   pathNodes.reverse();
   
-  // Filter for nodes that are user, assistant, or tool messages containing generated images
+  // Filter for nodes that are user or assistant messages only
   const chatNodes = pathNodes.filter(node => {
     const role = node.message?.author?.role;
-    if (role === 'user' || role === 'assistant') {
-      return true;
-    }
-    if (role === 'tool') {
-      const parts = node.message?.content?.parts || [];
-      return parts.some((part: any) => 
-        part && typeof part === 'object' && 
-        (part.content_type === 'image_asset_pointer' || 
-         (part.asset_pointer && String(part.asset_pointer).startsWith('sediment://')))
-      );
-    }
-    return false;
+    return role === 'user' || role === 'assistant';
   });
   
   // Determine model from default_model_slug, fallback to assistant metadata, or unknown
@@ -96,16 +85,7 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
   const formattedMessages = chatNodes.map(node => {
     const role = node.message.author.role;
     const roleLabel = role === 'user' ? 'Felhasználó' : 'ChatGPT';
-    
-    // Process metadata attachments (e.g. document uploads)
-    const attachmentStrings: string[] = [];
-    const attachments = node.message.metadata?.attachments || [];
-    for (const att of attachments) {
-      if (att.id) {
-        attachmentStrings.push(`[Csatolmány: file-service://${att.id}]`);
-      }
-    }
-    
+
     const parts = node.message.content?.parts || [];
     const textParts = parts.map((part: any) => {
       if (typeof part === 'string') {
@@ -120,102 +100,15 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
     
     const contentStr = textParts.join('');
     // Skip empty messages (e.g. from Canvas updates or empty states)
-    if (!contentStr.trim() && attachmentStrings.length === 0) {
+    if (!contentStr.trim()) {
       return null;
     }
-    
-    // Balance code blocks: if the message has an unclosed code block, auto-close it
-    let balancedContent = contentStr;
-    const backticks = balancedContent.match(/```/g) || [];
-    if (backticks.length % 2 !== 0) {
-      balancedContent += '\n```';
-    }
-    
-    const prefix = attachmentStrings.length > 0 ? attachmentStrings.join('') + (contentStr.trim() ? '\n\n' : '') : '';
-    const finalContent = prefix + balancedContent;
-    
-    return `### ${roleLabel}\n${finalContent}`;
+
+    return `### ${roleLabel}\n${contentStr}`;
   }).filter((msg): msg is string => msg !== null);
   
-  const rawMd = formattedMessages.join('\n\n---\n\n') + '\n';
+  const rawMd = formattedMessages.join('\n\n') + '\n';
   
-  return formatColonContainers(md + rawMd);
-}
-
-/**
- * Parses attributes from brace blocks (e.g. key="value" or key=value).
- */
-function parseAttributes(attrStr: string): Record<string, string> {
-  const attrs: Record<string, string> = {};
-  if (!attrStr) return attrs;
-  
-  const regex = /(\w+)=(?:"([^"]*)"|(\S+))/g;
-  let match;
-  while ((match = regex.exec(attrStr)) !== null) {
-    const key = match[1];
-    const value = match[2] || match[3] || '';
-    attrs[key] = value;
-  }
-  return attrs;
-}
-
-/**
- * Converts colon containers (fenced divs) like :::writing into standard markdown blockquotes.
- */
-export function formatColonContainers(markdown: string): string {
-  const lines = markdown.split('\n');
-  const result: string[] = [];
-  let inContainer = false;
-  
-  const startRegex = /^:::(\w+)(?:\{([^}]+)\})?$/;
-  const endRegex = /^:::$/;
-  
-  for (const line of lines) {
-    const trimmed = line.trim();
-    
-    if (inContainer) {
-      if (endRegex.test(trimmed)) {
-        inContainer = false;
-        result.push(''); // add empty line to separate
-        continue;
-      }
-      
-      // Prefix container lines with blockquote marker if not already prefixed
-      if (line.startsWith('>')) {
-        result.push(line);
-      } else {
-        result.push(`> ${line}`);
-      }
-    } else {
-      const match = trimmed.match(startRegex);
-      if (match) {
-        inContainer = true;
-        const name = match[1];
-        const attrStr = match[2] || '';
-        const attrs = parseAttributes(attrStr);
-        
-        const labelParts = [];
-        if (attrs.variant) {
-          // Capitalize variant (e.g. email -> Email)
-          labelParts.push(attrs.variant.charAt(0).toUpperCase() + attrs.variant.slice(1));
-        } else {
-          labelParts.push(name.charAt(0).toUpperCase() + name.slice(1));
-        }
-        
-        if (attrs.subject) {
-          labelParts.push(`(Subject: ${attrs.subject})`);
-        } else if (attrs.title) {
-          labelParts.push(`(Title: ${attrs.title})`);
-        }
-        
-        result.push(`> **${labelParts.join(' ')}**`);
-        result.push(`>`);
-      } else {
-        result.push(line);
-      }
-    }
-  }
-  
-  return result.join('\n');
+  return md + rawMd;
 }
 
