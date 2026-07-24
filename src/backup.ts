@@ -79,7 +79,7 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
       }
 
       try {
-        const chatJson = await fetchConversation(page, item.id);
+        const chatJson = await fetchConversation(page, item.id, item.workspace_id);
         
         // Generate local save timestamp (YYYY-MM-DD HH:mm)
         const now = new Date();

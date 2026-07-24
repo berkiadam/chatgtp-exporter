@@ -5,9 +5,9 @@ import * as path from 'path';
 /**
  * Fetches conversation JSON from the ChatGPT internal API using the browser page context.
  */
-export async function fetchConversation(page: Page, conversationId: string): Promise<any> {
+export async function fetchConversation(page: Page, conversationId: string, workspaceId?: string): Promise<any> {
   // Execute the API fetch inside browser context to utilize current authenticated session cookies and headers
-  return await page.evaluate(async (id) => {
+  return await page.evaluate(async ({ id, wsId }) => {
     // Retrieve session to get the accessToken and accountId
     let accessToken = '';
     let accountId = '';
@@ -33,8 +33,9 @@ export async function fetchConversation(page: Page, conversationId: string): Pro
     }
 
     // Inject Team/Workspace Account ID if available to avoid 404/access issues
-    if (accountId) {
-      headers['ChatGPT-Account-ID'] = accountId;
+    const targetAccountId = wsId || accountId;
+    if (targetAccountId) {
+      headers['ChatGPT-Account-ID'] = targetAccountId;
     }
 
     const url = `/backend-api/conversation/${id}`;
@@ -53,7 +54,7 @@ export async function fetchConversation(page: Page, conversationId: string): Pro
       throw new Error(`ChatGPT API error: ${response.status}${suffix}`);
     }
     return await response.json();
-  }, conversationId);
+  }, { id: conversationId, wsId: workspaceId });
 }
 
 /**
