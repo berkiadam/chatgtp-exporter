@@ -98,8 +98,14 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
       return '';
     });
     
-    return `### ${roleLabel}\n${textParts.join('')}`;
-  });
+    const contentStr = textParts.join('');
+    // Skip empty messages (e.g. from Canvas updates or empty states)
+    if (!contentStr.trim()) {
+      return null;
+    }
+    
+    return `### ${roleLabel}\n${contentStr}`;
+  }).filter((msg): msg is string => msg !== null);
   
   md += formattedMessages.join('\n\n---\n\n') + '\n';
   
