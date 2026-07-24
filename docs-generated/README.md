@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-01-ig | **Utolsó frissítés:** cycle-01
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
 
 # docs-generated/ — Generált dokumentáció
 

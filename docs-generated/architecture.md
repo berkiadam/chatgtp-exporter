@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-01-ig | **Utolsó frissítés:** cycle-01
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
 
 # Architektúra — ChatGPT Exporter
 
@@ -18,7 +18,8 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 | Komponens | Fájl | Felelősség |
 |---|---|---|
 | **CLI belépési pont** | `src/index.ts` | Konfiguráció betöltése, auth modul meghívása, `main()` |
-| **Auth modul** | `src/auth.ts` | Munkamenet-érvényesítés, interaktív bejelentkezés, session mentés |
+| **Auth modul** | `src/auth.ts` | Munkamenet-érvényesítés, interaktív bejelentkezés, session mentés, auth böngésző indítás |
+| **API Kliens** | `src/api-client.ts` | A ChatGPT backend API meghívása és JSON fájlok mentése |
 | **Konfiguráció** | `config.json` | Futási paraméterek (backupDir, maxChats, headless, authStatePath) |
 | **Munkamenet-állapot** | `auth_state.json` | Playwright storageState (sütik + local storage) — gitignore-ban |
 
@@ -31,6 +32,11 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 - `handleAuthentication(config, timeoutMs?)`: Orchestrátor — `validateSession()` → ha érvényes, kész; ha nem, `runInteractiveLogin()`.
 - `validateSession(authStatePath, headless)`: `auth_state.json` betöltése headless Playwright kontextusba, `/api/auth/session` fetch, `session.user` ellenőrzés.
 - `runInteractiveLogin(authStatePath, timeoutMs)`: Non-headless Playwright indítás, URL + session polling, `context.storageState()` mentés.
+- `launchAuthenticatedBrowser(config)`: Hitelesített Playwright kontextus indítása a meglévő állapottal a későbbi API hívásokhoz.
+
+### `src/api-client.ts`
+- `fetchConversation(page, conversationId)`: Böngésző kontextusában hívja meg a `/backend-api/conversation/<id>` végpontot, lekérve a tokent/sessiont.
+- `saveConversationJson(backupDir, conversationId, data)`: A nyers adatokat kimenti a `chats/workdir/` könyvtárba.
 
 ---
 
@@ -76,11 +82,14 @@ npm test
 | Típus | Mappa | Framework | Jellemző |
 |---|---|---|---|
 | Unit | `test/unit/` | Vitest | config betöltés, JSON-parse hibák |
-| E2E | `test/e2e/` | Playwright (Vitest-ben) | route interceptorokkal mockolt ChatGPT |
+| Integrációs | `test/integration/` | Vitest (Playwright) | API hívások és fájlmentés mockolva |
+| E2E | `test/e2e/` | Playwright (Vitest-ben) | Teljes folyamat (auth + fetch) route interceptorokkal |
 
-**E2E mock-stratégia:** A `test/e2e/auth-session.test.ts` Playwright `page.route()` interceptorokkal szimulálja a `/api/auth/session` végpont válaszait (érvényes session, 401, stb.), így valódi hálózati kapcsolat nélkül tesztelhetők az auth flow-k.
+**Mock-stratégia:** Playwright `page.route()` interceptorokkal szimuláljuk a `/api/auth/session` és a `/backend-api/conversation/<id>` végpontokat, így valódi hálózati kapcsolat nélkül tesztelhetők az auth flow-k és az API kliens lekérdezések.
 
-**Segéd runner script:** `test/e2e/cycle-01-auth-session.sh` — teljes E2E tesztcsomag futtatásához.
+**Segéd runner scriptek:** 
+- `test/e2e/cycle-01-auth-session.sh` — Cycle 01 E2E teszt runner.
+- `test/e2e/cycle-02-api-client.sh` — Cycle 02 E2E teszt runner.
 
 ---
 

@@ -6,3 +6,4 @@ chatGTP-backup/
 dist/
 *.log
 *.har
+.cursor/*

@@ -1,7 +1,27 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-01-ig | **Utolsó frissítés:** cycle-01
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
 
 
 # CHANGELOG — ChatGPT Exporter
+
+---
+
+## [cycle-02] — API kliens és egyedi csevegés lekérdezése (2026-07-23)
+
+### Új funkciók
+
+- **API Kliens** (`src/api-client.ts`):
+  Böngésző-kontextuson belüli API hívás (`fetchConversation`), amely kinyeri a munkamenet adatait és eléri a `/backend-api/conversation/<id>` végpontot.
+- **JSON Adatmentés** (`src/api-client.ts` — `saveConversationJson`):
+  A nyers JSON válasz mentése a `${backupDir}/chats/workdir/<id>.json` fájlba.
+- **Hitelesített böngésző indítás** (`src/auth.ts` — `launchAuthenticatedBrowser`):
+  Egy `page` kontextust szolgáltat a további lekérdezésekhez.
+
+### Tesztek
+
+- Vitest integrációs tesztek a kliensre Playwright route mockgal (`test/integration/api-client.test.ts`).
+- `temp/test-fetch.ts` a funkció kísérleti manuális tesztelésére.
+- Vitest E2E tesztek a teljes lekérési és mentési folyamatra (`test/e2e/api-client.test.ts`).
+- `test/e2e/cycle-02-api-client.sh` futtató script az E2E tesztekhez.
 
 ---
 

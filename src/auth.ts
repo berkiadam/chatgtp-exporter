@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import { chromium } from 'playwright';
+import { chromium, Browser, BrowserContext, Page } from 'playwright';
 
 export interface AuthConfig {
   backupDir: string;
@@ -149,3 +149,46 @@ export async function runInteractiveLogin(authStatePath: string, timeoutMs: numb
     await browser.close();
   }
 }
+
+/**
+ * Launches an authenticated browser instance using the saved storage state.
+ */
+export async function launchAuthenticatedBrowser(config: AuthConfig): Promise<{ browser: Browser, context: BrowserContext, page: Page }> {
+  // Launch Chromium browser with anti-bot settings
+  const browser = await chromium.launch({
+    headless: config.headless,
+    args: ['--disable-blink-features=AutomationControlled'],
+    ignoreDefaultArgs: ['--enable-automation']
+  });
+
+  try {
+    const contextOptions: any = {
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36'
+    };
+
+    // Only load state if the authentication file actually exists
+    if (fs.existsSync(config.authStatePath)) {
+      contextOptions.storageState = config.authStatePath;
+    }
+
+    const context = await browser.newContext(contextOptions);
+
+    // Override navigator.webdriver to bypass basic bot check
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+    });
+
+    const page = await context.newPage();
+
+    // Navigate to ChatGPT origin so that same-origin requests (such as API fetch) have correct context and cookies loaded
+    await page.goto('https://chatgpt.com/');
+
+    return { browser, context, page };
+  } catch (error) {
+    // Ensure browser resources are cleaned up if context/page initialization or navigation fails
+    await browser.close();
+    throw error;
+  }
+}
+
+

@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-01-ig | **Utolsó frissítés:** cycle-01
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
 
 
 # Design Drift — ChatGPT Exporter
@@ -29,6 +29,16 @@
 | **As-built megvalósítás** | `src/auth.ts`, `src/index.ts` |
 | **Indoklás** | DRIFT-01 következménye; TypeScript konvenciónak megfelelő |
 | **Státusz** | Aktív — a konvencióhoz igazodott megnevezés |
+
+### DRIFT-03 — Kísérleti teszt szkript a `temp/` mappában
+
+| Mező | Érték |
+|---|---|
+| **Ciklus** | cycle-02 |
+| **LLD/Roadmap szándék** | Csak tesztek (`test/`) és forráskód (`src/`) vannak definiálva az alapstruktúrában |
+| **As-built megvalósítás** | Kísérleti és manuális tesztszkriptek a `temp/` mappában (pl. `temp/test-fetch.ts`) kaptak helyet |
+| **Indoklás** | Fejlesztési kényelem és elkülönítés az éles kódtól/tesztektől a cikluson belül |
+| **Státusz** | Aktív — amíg ezek a skriptek kivezetésre vagy refaktorálásra nem kerülnek |
 
 ---
 

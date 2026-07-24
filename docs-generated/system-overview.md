@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-01-ig | **Utolsó frissítés:** cycle-01
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
 
 
 # Rendszer-áttekintés — ChatGPT Exporter
@@ -14,7 +14,7 @@
 
 A **ChatGPT Exporter** egy Node.js parancssori eszköz, amely a ChatGPT (személyes és Team előfizetés) beszélgetések és projektek automatizált, strukturált kimentésére (exportálására) szolgál. A Playwright Chromium böngésző-automatizálást használ hibrid/API-alapú megközelítéssel: a bejelentkezett böngésző-munkamenetet felhasználva közvetlenül a ChatGPT belső `backend-api` végpontjait hívja a chatek letöltéséhez.
 
-**Aktuális állapot (cycle-01):** Munkamenet-kezelés és interaktív bejelentkezés implementálva. A tényleges chat-exportálás a következő ciklusokban kerül megvalósításra.
+**Aktuális állapot (cycle-02):** Munkamenet-kezelés és egyedi chatek JSON exportálása (`api-client.ts`) implementálva.
 
 ---
 
@@ -82,6 +82,19 @@ Sikeres interaktív bejelentkezés után a Playwright `context.storageState({ pa
 }
 ```
 
+### 5. Chat JSON letöltése
+
+A `src/api-client.ts` modullal egy adott beszélgetés ID alapján közvetlenül meghívja a `/backend-api/conversation/<id>` végpontot a hitelesített böngésző-munkamenetet felhasználva.
+A kapott nyers JSON adatok a beállított `backupDir` alapján a `chats/workdir/<id>.json` fájlba kerülnek elmentésre.
+
+```mermaid
+graph TD
+    A["Munkamenet betöltése"] --> B["api-client.ts: fetchConversation"]
+    B --> C{"Sikeres lekérés?\nGET /backend-api/conversation/<id>"}
+    C -- "① Igen (200 OK)" --> D["Nyers JSON mentése lemezre\nchats/workdir/<id>.json"]
+    C -- "② Nem (401/403/404/5xx)" --> E["Hiba logolása és leállás\n(nincs végtelen retry hurok)"]
+```
+
 ---
 
 ## Állapotmodell
@@ -101,17 +114,16 @@ stateDiagram-v2
 
 ---
 
-## Endpoint-leltár (belső API, cycle-01)
+## Endpoint-leltár (belső API, cycle-02)
 
 | Endpoint | Metódus | Cél | Forrás |
 |---|---|---|---|
-| `/api/auth/session` | GET | Munkamenet érvényesítése (session.user ellenőrzés) | `src/auth.ts` |
-
-> A ChatGPT `backend-api` végpontok (chat-letöltés, projektek) a következő ciklusokban kerülnek bevezetésre.
+| `/api/auth/session` | GET | Munkamenet érvényesítése | `src/auth.ts` |
+| `/backend-api/conversation/<id>` | GET | Egyedi chat JSON adatok lekérése | `src/api-client.ts` |
 
 ---
 
-## Ismert korlátok (cycle-01)
+## Ismert korlátok (cycle-02)
 
-- A tényleges chat-exportálás (letöltés, Markdown konverzió) még nincs megvalósítva.
-- A `src/index.ts` jelenleg csak a hitelesítést végzi el; a backup-koordináció a Cycle 02+ ciklusokban kerül hozzáadásra.
+- A csevegések listájának lekérése és a Markdown formátumba konvertálás még nem megvalósított (Cycle 03+).
+- A `src/index.ts` jelenleg csak a hitelesítést végzi el; a teljes backup folyamat koordinációja a későbbi ciklusokban kerül átvezetésre az éles belépési pontba.
