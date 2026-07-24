@@ -97,7 +97,11 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
     offset += limit;
 
     // Stop if we reached the end of the total items
-    if (items.length < limit || (response.total !== undefined && offset >= response.total)) {
+    if (response.total !== undefined) {
+      if (listed >= response.total) {
+        finished = true;
+      }
+    } else if (items.length < limit) {
       finished = true;
     }
   }
