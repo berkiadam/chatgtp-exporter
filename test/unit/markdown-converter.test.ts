@@ -220,5 +220,36 @@ describe('Markdown Converter Unit Tests', () => {
       const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
       expect(markdown).toContain('Here is my image: [Csatolmány: my_cat.png] and another: [Csatolmány: file-xyz]');
     });
+
+    it('TC-03-13: should format colon containers (fenced divs) as standard blockquotes', () => {
+      const mockConversation = {
+        id: 'conv-1',
+        title: 'Container Chat',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'assistant' },
+              content: {
+                parts: [
+                  'Here is the email:\n\n:::writing{variant="email" subject="Hello World" id="123"}\nHi Josef,\n\nHow are you?\n:::\n\nHope this helps.'
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
+      expect(markdown).toContain('> **Email (Subject: Hello World)**');
+      expect(markdown).toContain('> Hi Josef,');
+      expect(markdown).toContain('> How are you?');
+      expect(markdown).toContain('Hope this helps.');
+      expect(markdown).not.toContain(':::');
+    });
   });
 });

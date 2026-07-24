@@ -107,7 +107,85 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
     return `### ${roleLabel}\n${contentStr}`;
   }).filter((msg): msg is string => msg !== null);
   
-  md += formattedMessages.join('\n\n---\n\n') + '\n';
+  const rawMd = formattedMessages.join('\n\n---\n\n') + '\n';
   
-  return md;
+  return formatColonContainers(md + rawMd);
 }
+
+/**
+ * Parses attributes from brace blocks (e.g. key="value" or key=value).
+ */
+function parseAttributes(attrStr: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  if (!attrStr) return attrs;
+  
+  const regex = /(\w+)=(?:"([^"]*)"|(\S+))/g;
+  let match;
+  while ((match = regex.exec(attrStr)) !== null) {
+    const key = match[1];
+    const value = match[2] || match[3] || '';
+    attrs[key] = value;
+  }
+  return attrs;
+}
+
+/**
+ * Converts colon containers (fenced divs) like :::writing into standard markdown blockquotes.
+ */
+export function formatColonContainers(markdown: string): string {
+  const lines = markdown.split('\n');
+  const result: string[] = [];
+  let inContainer = false;
+  
+  const startRegex = /^:::(\w+)(?:\{([^}]+)\})?$/;
+  const endRegex = /^:::$/;
+  
+  for (const line of lines) {
+    const trimmed = line.trim();
+    
+    if (inContainer) {
+      if (endRegex.test(trimmed)) {
+        inContainer = false;
+        result.push(''); // add empty line to separate
+        continue;
+      }
+      
+      // Prefix container lines with blockquote marker if not already prefixed
+      if (line.startsWith('>')) {
+        result.push(line);
+      } else {
+        result.push(`> ${line}`);
+      }
+    } else {
+      const match = trimmed.match(startRegex);
+      if (match) {
+        inContainer = true;
+        const name = match[1];
+        const attrStr = match[2] || '';
+        const attrs = parseAttributes(attrStr);
+        
+        const labelParts = [];
+        if (attrs.variant) {
+          // Capitalize variant (e.g. email -> Email)
+          labelParts.push(attrs.variant.charAt(0).toUpperCase() + attrs.variant.slice(1));
+        } else {
+          labelParts.push(name.charAt(0).toUpperCase() + name.slice(1));
+        }
+        
+        if (attrs.subject) {
+          labelParts.push(`(Subject: ${attrs.subject})`);
+        } else if (attrs.title) {
+          labelParts.push(`(Title: ${attrs.title})`);
+        }
+        
+        result.push(`> **${labelParts.join(' ')}**`);
+        result.push(`>`);
+      } else {
+        result.push(line);
+      }
+    }
+  }
+  
+  return result.join('\n');
+}
+
