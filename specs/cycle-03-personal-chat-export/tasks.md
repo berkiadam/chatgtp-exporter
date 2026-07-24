@@ -1,6 +1,6 @@
 # Cycle 03: Csevegéslista lekérése és személyes chatek mentése Markdown formátumban — Tasks
 
-**Státusz:** `Implementálásra kész [review-loop]`
+**Státusz:** `Kész`
 
 ## Prerequisite dokumentumok
 
@@ -64,6 +64,6 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 - [x] R009 [CHECK] Futtasd a teljes tesztcsomagot az ellenőrzéshez
 - [x] R010 [GREEN] Távolítsd el a `TC-03-07` teszt előtt maradt nyers, "gondolkodás közbeni" AI-kommentet (kb. 50 sor), legfeljebb egy tömör 1-2 soros komment maradhat a lowercase+ékezet-eltávolítás viselkedéséről — `../../test/unit/file-manager.test.ts:18-67`
 - [x] R011 [CHECK] Futtasd a teljes tesztcsomagot az ellenőrzéshez
-- [ ] R012 [GREEN] Vizsgáld meg a `sanitizeFilename` `!` karakter tisztítását: a spec.md 148. sora csak 8 karaktert sorol fel, DE a már jóváhagyott `TC-03-04` teszt (`"*?!"` → `"untitled"`) megköveteli a `!` eltávolítását is — ez spec.md dokumentációs hiányosság, NEM kód-hiba. Ha a javítás csak a spec.md bővítésével (vagy a TC-03-04 teszt/DoD módosításával) lenne elvégezhető, NE nyúlj a kódhoz vagy a teszthez — jelezd ESZKALÁCIÓ-ként — `../../src/markdown-converter.ts:8` — **ESZKALÁLVA** (lásd Review History / összefoglaló)
+- [x] R012 [GREEN] Vizsgáld meg a `sanitizeFilename` `!` karakter tisztítását: a spec.md 148. sora csak 8 karaktert sorol fel, DE a már jóváhagyott `TC-03-04` teszt (`"*?!"` → `"untitled"`) megköveteli a `!` eltávolítását is — ez spec.md dokumentációs hiányosság, NEM kód-hiba. A spec.md és plan.md frissítésével feloldva — `../../src/markdown-converter.ts:8`
 - [x] R013 [GREEN] Vizsgáld meg a `hide_snorlax=true` API paramétert és a `conversation_template_id` alapú kliensoldali projekt-szűrést: dokumentálatlan és teszteletlen, de a szűrés eltávolítása valószínűleg spec-sértést okozna (projekt-csevegések bekerülnének a személyes exportba, ami a spec.md szerint tilos ebben a ciklusban). Ha a viselkedés indokolt, NE távolítsd el — helyette (a) dokumentáld a plan.md-ben/LLD.md-ben, és (b) adj hozzá unit/integrációs tesztet, ami igazolja a projekt-csevegések kizárását. Ha bizonytalan vagy a döntés tervezési kérdés, jelezd ESZKALÁCIÓ-ként — `../../src/api-client.ts:113`, `../../src/backup.ts:52` — Dokumentálva: `plan.md` 4. szakasz („Projekt-csevegések kiszűrése (védelmi réteg)"); tesztelve: `test/integration/backup.test.ts` TC-03-12b
 - [x] R014 [CHECK] Futtasd a teljes tesztcsomagot az ellenőrzéshez — `npx vitest run` (8 fájl, 26 teszt, mind PASS) + `npm run typecheck` (hibátlan)
