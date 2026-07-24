@@ -35,10 +35,21 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
   // Reverse the path to process messages in chronological order (root to leaf)
   pathNodes.reverse();
   
-  // Filter for nodes that are user or assistant messages
+  // Filter for nodes that are user, assistant, or tool messages containing generated images
   const chatNodes = pathNodes.filter(node => {
     const role = node.message?.author?.role;
-    return role === 'user' || role === 'assistant';
+    if (role === 'user' || role === 'assistant') {
+      return true;
+    }
+    if (role === 'tool') {
+      const parts = node.message?.content?.parts || [];
+      return parts.some((part: any) => 
+        part && typeof part === 'object' && 
+        (part.content_type === 'image_asset_pointer' || 
+         (part.asset_pointer && String(part.asset_pointer).startsWith('sediment://')))
+      );
+    }
+    return false;
   });
   
   // Determine model from default_model_slug, fallback to assistant metadata, or unknown

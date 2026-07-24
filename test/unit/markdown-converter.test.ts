@@ -278,5 +278,46 @@ describe('Markdown Converter Unit Tests', () => {
       const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
       expect(markdown).toContain('// forgot to close\n```');
     });
+
+    it('TC-03-15: should include tool messages that contain generated images as ChatGPT responses', () => {
+      const mockConversation = {
+        id: 'conv-1',
+        title: 'DALL-E Image Chat',
+        current_node: 'node-2',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: { parts: ['generate a cat'] },
+              create_time: 1700000000
+            }
+          },
+          'node-2': {
+            id: 'node-2',
+            parent: 'node-1',
+            message: {
+              id: 'msg-2',
+              author: { role: 'tool' },
+              content: {
+                parts: [
+                  {
+                    content_type: 'image_asset_pointer',
+                    asset_pointer: 'sediment://file_cat_image'
+                  }
+                ]
+              },
+              create_time: 1700000001
+            }
+          }
+        }
+      };
+
+      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
+      expect(markdown).toContain('### Felhasználó\ngenerate a cat');
+      expect(markdown).toContain('### ChatGPT\n[Csatolmány: sediment://file_cat_image]');
+    });
   });
 });
