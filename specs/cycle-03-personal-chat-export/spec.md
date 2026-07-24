@@ -1,6 +1,6 @@
 # Cycle 03: Csevegéslista lekérése és személyes chatek mentése Markdown formátumban
 
-**Státusz:** `Piszkozat`
+**Státusz:** `Tervezésre kész`
 
 
 ## Célkitűzés
@@ -145,7 +145,7 @@ Gyakoriak a gyümölcsös és virágos ízjegyek.
 - A célkönyvtár `<backupDir>/chats/`.
 - A fájlok háromjegyű, egytől induló sorszámot kapnak az export sorrendjében: `001-`, `002-`, …; 999 fölött a sorszám a szükséges számú jegyre bővül.
 - Példa: `001-vilagos-porkolesu-kavek.md`.
-- A tiltott `\ / : * ? " < > |` karakterek helyére `-` kerül. Ha a címtisztítás után a fájlnév teljesen üres maradna (pl. ha a csevegés címe csak emoji, vagy kizárólag tiltott karakterekből állt), akkor az `untitled` nevet kapja (pl. `001-untitled.md`). A fájlok egyediségét a sorszámozás garantálja, így az azonos nevű csevegések sem ütköznek.
+- A tiltott `\ / : * ? " < > | !` karakterek helyére `-` kerül. Ha a címtisztítás után a fájlnév teljesen üres maradna (pl. ha a csevegés címe csak emoji, vagy kizárólag tiltott karakterekből állt), akkor az `untitled` nevet kapja (pl. `001-untitled.md`). A fájlok egyediségét a sorszámozás garantálja, így az azonos nevű csevegések sem ütköznek.
 
 - A mentési folyamat elindításakor a script ellenőrzi, hogy a `<backupDir>/chats/` mappában találhatók-e korábbi mentésből származó Markdown fájlok. Ha igen, a script létrehoz egy biztonsági mentés alkönyvtárat a `chats/backup/<YYYY-MM-DD_HH-mm-ss>/` (helyi idő szerinti dátum-idő formátummal) útvonalon, és a `chats/` gyökerében lévő összes korábbi `.md` fájlt átmozgatja ide. Az `attachments/` és `backup/` mappák tartalmát nem mozgatja el, így azok érintetlenül maradnak.
 
