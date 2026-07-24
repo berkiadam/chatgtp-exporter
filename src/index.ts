@@ -1,5 +1,6 @@
 import * as fs from 'fs';
-import { handleAuthentication, AuthConfig } from './auth.js';
+import { handleAuthentication, AuthConfig, launchAuthenticatedBrowser } from './auth.js';
+import { exportPersonalChats } from './backup.js';
 
 export function loadConfig(configPath: string = 'config.json'): AuthConfig {
   const defaults: AuthConfig = {
@@ -26,11 +27,49 @@ export function loadConfig(configPath: string = 'config.json'): AuthConfig {
   }
 }
 
-async function main() {
+export async function main() {
   try {
-    const config = loadConfig();
+    const configPath = process.argv[2] || 'config.json';
+    const config = loadConfig(configPath);
     console.log(`Loaded configuration. Headless: ${config.headless}, AuthState: ${config.authStatePath}`);
-    await handleAuthentication(config);
+    
+    let success = false;
+    while (!success) {
+      await handleAuthentication(config);
+      const { browser, page } = await launchAuthenticatedBrowser(config);
+      
+      try {
+        const summary = await exportPersonalChats(config, page);
+        console.log(`Mentett chatek száma: ${summary.saved}`);
+        console.log(`Sikertelen chatek száma: ${summary.failed}`);
+        console.log(`Összesen listázott chatek száma: ${summary.listed}`);
+        success = true;
+      } catch (err: any) {
+        // If an authentication error occurs (401/403), remove session and retry
+        if (
+          err.message.includes('401') ||
+          err.message.includes('403') ||
+          err.message.includes('Unauthorized') ||
+          err.message.includes('Forbidden')
+        ) {
+          console.log('Munkamenet lejárt (401/403). Munkamenet törlése és újrahitelesítés indítása...');
+          if (fs.existsSync(config.authStatePath)) {
+            fs.unlinkSync(config.authStatePath);
+          }
+          await browser.close();
+          continue;
+        } else {
+          await browser.close();
+          throw err;
+        }
+      } finally {
+        try {
+          await browser.close();
+        } catch {
+          // Ignore error if browser is already closed
+        }
+      }
+    }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`Error: ${message}`);
@@ -44,3 +83,4 @@ if (!process.env.VITEST) {
     process.exit(1);
   });
 }
+

@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-03-ig | **Utolsó frissítés:** cycle-03
 
 
 # Rendszer-áttekintés — ChatGPT Exporter
@@ -14,7 +14,7 @@
 
 A **ChatGPT Exporter** egy Node.js parancssori eszköz, amely a ChatGPT (személyes és Team előfizetés) beszélgetések és projektek automatizált, strukturált kimentésére (exportálására) szolgál. A Playwright Chromium böngésző-automatizálást használ hibrid/API-alapú megközelítéssel: a bejelentkezett böngésző-munkamenetet felhasználva közvetlenül a ChatGPT belső `backend-api` végpontjait hívja a chatek letöltéséhez.
 
-**Aktuális állapot (cycle-02):** Munkamenet-kezelés és egyedi chatek JSON exportálása (`api-client.ts`) implementálva.
+**Aktuális állapot (cycle-03):** Személyes csevegések automatizált exportálása Markdown formátumba, rotációs mentéssel és címsanitációval.
 
 ---
 
@@ -95,6 +95,18 @@ graph TD
     C -- "② Nem (401/403/404/5xx)" --> E["Hiba logolása és leállás\n(nincs végtelen retry hurok)"]
 ```
 
+### 6. Csevegéslista lekérése
+
+A hitelesített `GET /backend-api/conversations` kéréssel a script lekéri a csevegések listáját lapozással (alapértelmezett limit: 28). A `maxChats` konfiguráció határozza meg a mentendő csevegések felső korlátját.
+
+### 7. Markdown konvertálás
+
+A ChatGPT JSON gráfjából az aktív ág kerül kinyerésre (a `current_node`-tól a szülőkön visszafelé a gyökérig, majd időrendbe állítva). Csak a `user` és `assistant` üzeneteket mentjük, a csatolmányokat pedig helyőrzőkkel (`[Csatolmány: <id_vagy_nev>]`) jelöljük. A frontmatter YAML fejlécet tartalmaz: `conversation_id`, `created_at` (ISO formátumban), és `model` adatokkal.
+
+### 8. Rotációs biztonsági mentés és fájlmentés
+
+A folyamat indításakor a korábbi mentéseket a `chats/` gyökeréből átmozgatjuk a `chats/backup/<YYYY-MM-DD_HH-mm-ss>/` helyi időbélyeges mappába. Az új exportok sorszámozva (pl. `001-vilagos-porkolesu-kavek.md`) kerülnek mentésre, a fájlneveket sanitizálva (tiltott karakterek kiszűrése, lowercase és ékezetmentesítés).
+
 ---
 
 ## Állapotmodell
@@ -108,22 +120,37 @@ stateDiagram-v2
     InteraktivBejelentkezes --> MunkamenetMentes : sikeres bejelentkezés
     InteraktivBejelentkezes --> Hiba : timeout vagy böngésző bezárva
     MunkamenetMentes --> ErvenyesMunkamenet
-    ErvenyesMunkamenet --> [*] : folytatás (cycle-02+)
+    ErvenyesMunkamenet --> BiztonsagiMentesRotacio
+    BiztonsagiMentesRotacio --> CsevegeslistaLekeres
+    CsevegeslistaLekeres --> CsevegesekExportjaLoop
+    state CsevegesekExportjaLoop {
+        [*] --> APIKeres
+        APIKeres --> MarkdownKonvertalas : sikeres (200 OK)
+        APIKeres --> HibaNaplozas : egyedi lekérési/írási hiba
+        MarkdownKonvertalas --> FajlMentes
+        FajlMentes --> VarakozasThrottling
+        VarakozasThrottling --> [*] : maxChats elérése vagy lista vége
+        HibaNaplozas --> [*] : folytatás a következővel
+    }
+    CsevegesekExportjaLoop --> FutasiOsszegzes
+    FutasiOsszegzes --> [*]
     Hiba --> [*]
 ```
 
 ---
 
-## Endpoint-leltár (belső API, cycle-02)
+## Endpoint-leltár (belső API, cycle-03)
 
 | Endpoint | Metódus | Cél | Forrás |
 |---|---|---|---|
 | `/api/auth/session` | GET | Munkamenet érvényesítése | `src/auth.ts` |
+| `/backend-api/conversations` | GET | Csevegéslista lekérése lapozással | `src/api-client.ts` |
 | `/backend-api/conversation/<id>` | GET | Egyedi chat JSON adatok lekérése | `src/api-client.ts` |
 
 ---
 
-## Ismert korlátok (cycle-02)
+## Ismert korlátok (cycle-03)
 
-- A csevegések listájának lekérése és a Markdown formátumba konvertálás még nem megvalósított (Cycle 03+).
-- A `src/index.ts` jelenleg csak a hitelesítést végzi el; a teljes backup folyamat koordinációja a későbbi ciklusokban kerül átvezetésre az éles belépési pontba.
+- A projektek és a hozzájuk tartozó csevegések exportálása még nem megvalósított (Cycle 04).
+- A csatolmányok letöltése és beágyazása még nem támogatott (Cycle 05).
+- Az inkrementális mentés (csak a változások letöltése) és az automatikus retry még nem támogatott (Cycle 06).

@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-03-ig | **Utolsó frissítés:** cycle-03
 
 # Architektúra — ChatGPT Exporter
 
@@ -17,15 +17,18 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 
 | Komponens | Fájl | Felelősség |
 |---|---|---|
-| **CLI belépési pont** | `src/index.ts` | Konfiguráció betöltése, auth modul meghívása, `main()` |
+| **CLI belépési pont** | `src/index.ts` | Konfiguráció betöltése, a mentési folyamat indítása, re-auth loop és statisztika kiírása |
 | **Auth modul** | `src/auth.ts` | Munkamenet-érvényesítés, interaktív bejelentkezés, session mentés, auth böngésző indítás |
-| **API Kliens** | `src/api-client.ts` | A ChatGPT backend API meghívása és JSON fájlok mentése |
+| **API Kliens** | `src/api-client.ts` | A ChatGPT belső API végpontok (conversations page, conversation details) elérése |
+| **Markdown Konverter** | `src/markdown-converter.ts` | JSON csevegések Markdown formátumba fordítása és címsanitáció |
+| **Fájlkezelő** | `src/file-manager.ts` | Biztonsági mentések időbélyeges rotálása, fájlmentés sorszámozással |
+| **Mentési Koordinátor** | `src/backup.ts` | Lapozás, várakozási idő (throttling), hibakezelés és mentési orkesztráció |
 | **Konfiguráció** | `config.json` | Futási paraméterek (backupDir, maxChats, headless, authStatePath) |
 | **Munkamenet-állapot** | `auth_state.json` | Playwright storageState (sütik + local storage) — gitignore-ban |
 
 ### `src/index.ts`
 - `loadConfig(configPath?)`: `config.json` betöltése, hiányzó fájl esetén alapértelmezett értékek visszaadása; érvénytelen JSON esetén kivétel dobása.
-- `main()`: Konfiguráció betöltése, `handleAuthentication()` meghívása; hibák kezelése és `process.exit(1)`.
+- `main()`: Konfiguráció betöltése, `handleAuthentication()` és `exportPersonalChats()` koordinációja, re-auth loop menedzselése.
 - VITEST környezetben a `main()` nem fut le automatikusan (`process.env.VITEST` check).
 
 ### `src/auth.ts`
@@ -35,8 +38,20 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 - `launchAuthenticatedBrowser(config)`: Hitelesített Playwright kontextus indítása a meglévő állapottal a későbbi API hívásokhoz.
 
 ### `src/api-client.ts`
-- `fetchConversation(page, conversationId)`: Böngésző kontextusában hívja meg a `/backend-api/conversation/<id>` végpontot, lekérve a tokent/sessiont.
+- `fetchConversation(page, conversationId, workspaceId?)`: Böngésző kontextusában hívja meg a `/backend-api/conversation/<id>` végpontot.
 - `saveConversationJson(backupDir, conversationId, data)`: A nyers adatokat kimenti a `chats/workdir/` könyvtárba.
+- `fetchConversationsPage(page, offset, limit)`: Lekéri a beszélgetések listájának egy lapját a `/backend-api/conversations` végpontról.
+
+### `src/markdown-converter.ts`
+- `convertToMarkdown(conversationJson, localSaveTime)`: Kinyeri az aktív ágat a gráfból, kiszűri a user/assistant szerepköröket, lefordítja a tartalmat Markdown-ra (frontmatter, csatolmány-helyőrzők).
+- `sanitizeFilename(title)`: Eltávolítja a tiltott karaktereket a címből, fallbackként "untitled" nevet ad.
+
+### `src/file-manager.ts`
+- `backupExistingChats(backupDir)`: A chats/ mappában lévő meglévő `.md` fájlokat elmenti a `chats/backup/<timestamp>/` mappába.
+- `saveMarkdownChat(backupDir, index, title, content)`: Sorszámozott, sanitizált és ékezetmentesített nevű Markdown fájlként menti a csevegést.
+
+### `src/backup.ts`
+- `exportPersonalChats(config, page)`: Koordinálja a mentési futást: rotálás, csevegéslista letöltése lapozással, throttle késleltetés (1s), konverzió és mentés, egyedi hibák kezelése, re-auth trigger.
 
 ---
 
@@ -81,11 +96,11 @@ npm test
 
 | Típus | Mappa | Framework | Jellemző |
 |---|---|---|---|
-| Unit | `test/unit/` | Vitest | config betöltés, JSON-parse hibák |
-| Integrációs | `test/integration/` | Vitest (Playwright) | API hívások és fájlmentés mockolva |
-| E2E | `test/e2e/` | Playwright (Vitest-ben) | Teljes folyamat (auth + fetch) route interceptorokkal |
+| Unit | `test/unit/` | Vitest | config betöltés, JSON-parse hibák, markdown konverzió, címsanitáció, fájlrotáció és mentés |
+| Integrációs | `test/integration/` | Vitest (Playwright) | API hívások és fájlmentés mockolva, mentési koordináció lefutása |
+| E2E | `test/e2e/` | Playwright (Vitest-ben) | Teljes folyamat (auth + conversations + detail fetch + Markdown mentés) route interceptorokkal |
 
-**Mock-stratégia:** Playwright `page.route()` interceptorokkal szimuláljuk a `/api/auth/session` és a `/backend-api/conversation/<id>` végpontokat, így valódi hálózati kapcsolat nélkül tesztelhetők az auth flow-k és az API kliens lekérdezések.
+**Mock-stratégia:** Playwright `page.route()` interceptorokkal szimuláljuk a `/api/auth/session`, `/backend-api/conversations` és a `/backend-api/conversation/<id>` végpontokat, így valódi hálózati kapcsolat nélkül tesztelhetők az auth flow-k, az API kliens lekérdezések és a teljes mentési ciklus.
 
 **Segéd runner scriptek:** 
 - `test/e2e/cycle-01-auth-session.sh` — Cycle 01 E2E teszt runner.
@@ -102,13 +117,15 @@ npm test
 
 ---
 
-## Adatfolyam (cycle-01)
+## Adatfolyam (cycle-03)
 
 ```mermaid
 sequenceDiagram
     participant User
     participant CLI as src/index.ts
     participant Auth as src/auth.ts
+    participant Backup as src/backup.ts
+    participant Converter as src/markdown-converter.ts
     participant FS as Fájlrendszer
     participant PW as Playwright (Chromium)
     participant API as chatgpt.com
@@ -122,7 +139,7 @@ sequenceDiagram
         PW->>API: GET /api/auth/session
         API-->>PW: { user: {...} }
         PW-->>Auth: session érvényes
-        Auth-->>CLI: return (folytatás cycle-02+)
+        Auth-->>CLI: return (hitelesített browser kontextus)
     else Hiányzó/lejárt session
         Auth->>PW: non-headless launch
         PW->>User: böngészőablak megnyitása
@@ -130,8 +147,22 @@ sequenceDiagram
         PW->>API: /api/auth/session polling
         API-->>PW: { user: {...} }
         PW->>FS: storageState() → auth_state.json
-        Auth-->>CLI: return
+        Auth-->>CLI: return (hitelesített browser kontextus)
     end
+    CLI->>Backup: exportPersonalChats(config, page)
+    Backup->>FS: backupExistingChats() (rotáció)
+    Backup->>API: fetchConversationsPage(offset, limit)
+    API-->>Backup: Csevegéslista
+    loop Minden kiválasztott csevegés (maxChats-ig)
+        Backup->>API: fetchConversation(id)
+        API-->>Backup: Csevegés részletes gráfja
+        Backup->>Converter: convertToMarkdown(json, time)
+        Converter-->>Backup: Markdown string
+        Backup->>FS: saveMarkdownChat(index, title, content)
+        FS-->>Backup: Mentett fájl útvonal
+    end
+    Backup-->>CLI: BackupSummary statisztika
+    CLI->>User: Futási összegzés konzolon
 ```
 
 ---

@@ -2,3 +2,4 @@ node_modules/*
 .agents/*
 .cursor/*
 chatGTP-backup/*
+.claude/*
