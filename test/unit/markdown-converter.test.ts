@@ -319,5 +319,37 @@ describe('Markdown Converter Unit Tests', () => {
       expect(markdown).toContain('### Felhasználó\ngenerate a cat');
       expect(markdown).toContain('### ChatGPT\n[Csatolmány: sediment://file_cat_image]');
     });
+
+    it('TC-03-16: should include file attachments from message metadata as file-service references', () => {
+      const mockConversation = {
+        id: 'conv-1',
+        title: 'Metadata Attachment Chat',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: { parts: ['Summarize this document'] },
+              metadata: {
+                attachments: [
+                  {
+                    id: 'file-xyz123',
+                    name: 'report.pdf'
+                  }
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
+      expect(markdown).toContain('[Csatolmány: file-service://file-xyz123]');
+      expect(markdown).toContain('Summarize this document');
+    });
   });
 });

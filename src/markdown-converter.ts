@@ -97,6 +97,15 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
     const role = node.message.author.role;
     const roleLabel = role === 'user' ? 'Felhasználó' : 'ChatGPT';
     
+    // Process metadata attachments (e.g. document uploads)
+    const attachmentStrings: string[] = [];
+    const attachments = node.message.metadata?.attachments || [];
+    for (const att of attachments) {
+      if (att.id) {
+        attachmentStrings.push(`[Csatolmány: file-service://${att.id}]`);
+      }
+    }
+    
     const parts = node.message.content?.parts || [];
     const textParts = parts.map((part: any) => {
       if (typeof part === 'string') {
@@ -111,7 +120,7 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
     
     const contentStr = textParts.join('');
     // Skip empty messages (e.g. from Canvas updates or empty states)
-    if (!contentStr.trim()) {
+    if (!contentStr.trim() && attachmentStrings.length === 0) {
       return null;
     }
     
@@ -122,7 +131,10 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
       balancedContent += '\n```';
     }
     
-    return `### ${roleLabel}\n${balancedContent}`;
+    const prefix = attachmentStrings.length > 0 ? attachmentStrings.join('') + (contentStr.trim() ? '\n\n' : '') : '';
+    const finalContent = prefix + balancedContent;
+    
+    return `### ${roleLabel}\n${finalContent}`;
   }).filter((msg): msg is string => msg !== null);
   
   const rawMd = formattedMessages.join('\n\n---\n\n') + '\n';
