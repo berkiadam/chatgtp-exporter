@@ -12,9 +12,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Unit tesztek előkészítése és RED fázis
 
-- [ ] T001 [RED]   Hozd létre a markdown konverter unit tesztjeit — `../../test/unit/markdown-converter.test.ts` ⟂ T002
-- [ ] T002 [RED]   Hozd létre a fájlkezelő unit tesztjeit — `../../test/unit/file-manager.test.ts` ⟂ T001
-- [ ] T003 [CHECK] Futtasd: `npx vitest run test/unit/markdown-converter.test.ts test/unit/file-manager.test.ts`
+- [x] T001 [RED]   Hozd létre a markdown konverter unit tesztjeit — `../../test/unit/markdown-converter.test.ts` ⟂ T002
+- [x] T002 [RED]   Hozd létre a fájlkezelő unit tesztjeit — `../../test/unit/file-manager.test.ts` ⟂ T001
+- [x] T003 [CHECK] Futtasd: `npx vitest run test/unit/markdown-converter.test.ts test/unit/file-manager.test.ts`
 
 ## Segédmodulok implementálása (GREEN fázis)
 
