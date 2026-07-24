@@ -1,6 +1,6 @@
 # Cycle 03: Csevegéslista lekérése és személyes chatek mentése Markdown formátumban — Plan
 
-**Státusz:** `Kész`
+**Státusz:** `Task írásra kész`
 
 ## Cél és megközelítés
 
@@ -42,7 +42,7 @@ A változtatások az alábbi forrás- és tesztfájlokat, valamint dokumentumoka
   - **Tartalom kinyerése:** Az üzenetek `content.parts` tömbjéből kinyeri a szöveges elemeket. Ha a tartalom nem szöveges (pl. kép vagy fájl csatolmány), a helyére egy `[Csatolmány: <eredeti_fájlnév_vagy_id>]` helyőrzőt szúr be.
   - **YAML Frontmatter:** Generálja a YAML fejlécet a `conversation_id` (a JSON gyökeréből), a `created_at` (a `create_time` másodperc alapú Unix timestamp ISO sémára konvertálásával) és a `model` mezőkkel (a `default_model_slug`-ból, fallbackként a legutolsó asszisztensi üzenet `model_slug`-jából, vagy `"unknown"` értékkel).
   - **Cím és időpont:** A csevegés címét `# Cím` alakban írja ki, alá szúrja a `> **Mentés időpontja:** YYYY-MM-DD HH:mm` sort (helyi idő).
-  - **Címsanitáció:** A `sanitizeFilename` eltávolítja a tiltott karaktereket (`\ / : * ? " < > |`), a whitespace-eket és felesleges kötőjeleket. Ha a tisztítás után nem marad karakter, az `"untitled"` nevet adja vissza fallbackként.
+  - **Címsanitáció:** A `sanitizeFilename` eltávolítja a tiltott karaktereket (`\ / : * ? " < > | !`), a whitespace-eket és felesleges kötőjeleket. Ha a tisztítás után nem marad karakter, az `"untitled"` nevet adja vissza fallbackként.
 
 ### 3. `../../src/file-manager.ts` (Új fájl)
 - **Fő exportált egységek:**
