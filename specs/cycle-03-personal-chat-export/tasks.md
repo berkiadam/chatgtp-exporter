@@ -1,6 +1,6 @@
 # Cycle 03: Csevegéslista lekérése és személyes chatek mentése Markdown formátumban — Tasks
 
-**Státusz:** `Validálásra kész`
+**Státusz:** `Kész`
 
 ## Prerequisite dokumentumok
 

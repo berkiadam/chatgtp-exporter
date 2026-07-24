@@ -1,6 +1,6 @@
 # Cycle 03: Csevegéslista lekérése és személyes chatek mentése Markdown formátumban
 
-**Státusz:** `Tervezésre kész`
+**Státusz:** `Kész`
 
 
 ## Célkitűzés
@@ -209,14 +209,14 @@ Gyakoriak a gyümölcsös és virágos ízjegyek.
 
 ## Definition of done
 
-- [ ] Kizárólag a bal oldali sáv „Csevegések” szekciójában megjelenő beszélgetések kerülnek az exportlistába.
-- [ ] A `maxChats` korlát minden támogatott értékénél a specifikált számú csevegés kerül feldolgozásra.
-- [ ] A fájlok sorszáma a sidebar felülről lefelé vett sorrendjét követi, a legfrissebb csevegés `001-` prefixet kap.
-- [ ] Minden sikeresen feldolgozott csevegés a véglegesített címnormalizálási szabály szerinti, egyedi Markdown fájlban jelenik meg.
-- [ ] Minden Markdown fájl érvényes YAML frontmattert tartalmaz `conversation_id`, `created_at` és `model` mezővel.
-- [ ] Kizárólag az aktív üzenetág támogatott üzenetei jelennek meg, időrendi sorrendben.
-- [ ] A támogatott kódblokkok, táblázatok és képletek tartalma megmarad.
-- [ ] Az API-, adatformátum- és fájlmentési hibaágak a véglegesített szabály szerint, ellenőrizhető felhasználói eredménnyel zárulnak.
-- [ ] A futási összegzés darabszámai megfelelnek a tényleges listázási és mentési eredménynek.
-- [ ] A Cycle 01–02 meglévő viselkedése regressziós ellenőrzéssel változatlannak bizonyul.
-- [ ] Egy E2E elfogadási ellenőrzés igazolja a teljes listázás–részletlekérés–Markdown-mentés folyamatot.
+- [x] Kizárólag a bal oldali sáv „Csevegések” szekciójában megjelenő beszélgetések kerülnek az exportlistába.
+- [x] A `maxChats` korlát minden támogatott értékénél a specifikált számú csevegés kerül feldolgozásra.
+- [x] A fájlok sorszáma a sidebar felülről lefelé vett sorrendjét követi, a legfrissebb csevegés `001-` prefixet kap.
+- [x] Minden sikeresen feldolgozott csevegés a véglegesített címnormalizálási szabály szerinti, egyedi Markdown fájlban jelenik meg.
+- [x] Minden Markdown fájl érvényes YAML frontmattert tartalmaz `conversation_id`, `created_at` és `model` mezővel.
+- [x] Kizárólag az aktív üzenetág támogatott üzenetei jelennek meg, időrendi sorrendben.
+- [x] A támogatott kódblokkok, táblázatok és képletek tartalma megmarad.
+- [x] Az API-, adatformátum- és fájlmentési hibaágak a véglegesített szabály szerint, ellenőrizhető felhasználói eredménnyel zárulnak.
+- [x] A futási összegzés darabszámai megfelelnek a tényleges listázási és mentési eredménynek.
+- [x] A Cycle 01–02 meglévő viselkedése regressziós ellenőrzéssel változatlannak bizonyul.
+- [x] Egy E2E elfogadási ellenőrzés igazolja a teljes listázás–részletlekérés–Markdown-mentés folyamatot.
