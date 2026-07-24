@@ -109,7 +109,7 @@ export async function fetchConversationsPage(page: Page, offset: number, limit: 
       headers['ChatGPT-Account-ID'] = accountId;
     }
 
-    const url = `/backend-api/conversations?offset=${offsetVal}&limit=${limitVal}&order=updated&is_archived=false&is_starred=false`;
+    const url = `/backend-api/conversations?offset=${offsetVal}&limit=${limitVal}&order=updated&is_archived=false&is_starred=false&hide_snorlax=true`;
     const response = await fetch(url, { headers });
     
     if (response.status !== 200) {

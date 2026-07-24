@@ -48,6 +48,11 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
     }
 
     for (const item of items) {
+      // Skip project-associated conversations (Snorlax) if any slipped through the API filter
+      if (item.conversation_template_id && String(item.conversation_template_id).startsWith('g-p-')) {
+        continue;
+      }
+
       // Check if we reached the maximum chats limit
       if (config.maxChats !== null && saved + failed >= config.maxChats) {
         finished = true;
