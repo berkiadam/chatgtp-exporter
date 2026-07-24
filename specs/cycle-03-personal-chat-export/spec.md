@@ -1,6 +1,6 @@
 # Cycle 03: Csevegéslista lekérése és személyes chatek mentése Markdown formátumban
 
-**Státusz:** `Tervezésre kész`
+**Státusz:** `Piszkozat [analyze-loop]`
 
 
 ## Célkitűzés
@@ -220,3 +220,4 @@ Gyakoriak a gyümölcsös és virágos ízjegyek.
 - [x] A futási összegzés darabszámai megfelelnek a tényleges listázási és mentési eredménynek.
 - [x] A Cycle 01–02 meglévő viselkedése regressziós ellenőrzéssel változatlannak bizonyul.
 - [x] Egy E2E elfogadási ellenőrzés igazolja a teljes listázás–részletlekérés–Markdown-mentés folyamatot.
+- [x] Ha a `chats/` mappában korábbi mentésből származó `.md` fájlok vannak, a script létrehozza a `chats/backup/<timestamp>/` mappát, és oda mozgatja a korábbi `.md` fájlokat, miközben az `attachments/` mappa érintetlen marad.
