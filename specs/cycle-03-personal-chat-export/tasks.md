@@ -41,9 +41,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Regressziós tesztek felülvizsgálata
 
-- [ ] TREG1        Ellenőrizd / frissítsd: `../../test/unit/config.test.ts` — érintett, mert az alapkonfiguráció betöltését ellenőrzi a plan szerint.
-- [ ] TREG2        Ellenőrizd / frissítsd: `../../test/integration/api-client.test.ts` — érintett, mert az egyedi csevegéslekérés API hívásának helyes működését ellenőrzi a plan szerint.
-- [ ] TREG3        Ellenőrizd / frissítsd: `../../test/e2e/auth-session.test.ts` — érintett, mert a hitelesítési állapot betöltését és az interaktív bejelentkezés ágait ellenőrzi a plan szerint.
+- [x] TREG1        Ellenőrizd / frissítsd: `../../test/unit/config.test.ts` — érintett, mert az alapkonfiguráció betöltését ellenőrzi a plan szerint.
+- [x] TREG2        Ellenőrizd / frissítsd: `../../test/integration/api-client.test.ts` — érintett, mert az egyedi csevegéslekérés API hívásának helyes működését ellenőrzi a plan szerint.
+- [x] TREG3        Ellenőrizd / frissítsd: `../../test/e2e/auth-session.test.ts` — érintett, mert a hitelesítési állapot betöltését és az interaktív bejelentkezés ágait ellenőrzi a plan szerint.
 
 ## Dokumentáció
 
