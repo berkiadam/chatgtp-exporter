@@ -1,7 +1,30 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-02-ig | **Utolsó frissítés:** cycle-02
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-03-ig | **Utolsó frissítés:** cycle-03
 
 
 # CHANGELOG — ChatGPT Exporter
+
+---
+
+## [cycle-03] — Személyes csevegések exportálása és Markdown mentés (2026-07-24)
+
+### Új funkciók
+
+- **Csevegéslista letöltés** (`src/api-client.ts` — `fetchConversationsPage`):
+  Lekéri a ChatGPT sidebar-on látható csevegések listáját lapozható formában.
+- **Markdown konverziós motor** (`src/markdown-converter.ts`):
+  Bejárja a csevegés JSON gráf aktív ágát, kiszűri a user/assistant üzeneteket, a csatolmányokat helyőrzővel jelöli, YAML frontmattert generál, és normalizálja/tisztítja a fájlneveket.
+- **Fájl- és biztonsági mentés kezelés** (`src/file-manager.ts`):
+  Rotálja a korábbi mentéseket egy időbélyeggel ellátott alkönyvtárba a chats/ backup mappán belül, és a chatek mentésekor sorszámozott formátumot használ (pl. `001-cím.md`).
+- **Koordináció és Throttling** (`src/backup.ts`):
+  Összefogja az exportfolyamatot, lapoz, rate-limit elkerüléséhez 1000 ms várakozást tart, kezeli a nem-kritikus hibákat, hitelesítési hibák esetén interaktív re-auth folyamatot indít.
+- **CLI integráció** (`src/index.ts`):
+  Integrálja az exportfolyamatot, kiírja a letöltött/sikeres/sikertelen csevegések darabszámát a futás végén.
+
+### Tesztek
+
+- Unit tesztek a markdown konverterre (`test/unit/markdown-converter.test.ts`) és a fájlkezelőre (`test/unit/file-manager.test.ts`).
+- Integrációs tesztek az export coordinatorra mock API válaszokkal (`test/integration/backup.test.ts`).
+- CLI E2E teszt a teljes hitelesített-letöltő-mentő folyamatra szimulált API-val (`test/e2e/personal-chat-export.test.ts`).
 
 ---
 
