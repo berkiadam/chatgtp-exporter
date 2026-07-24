@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { chromium, Browser, BrowserContext, Page } from 'playwright';
 import { exportPersonalChats } from '../../src/backup.js';
 import * as fs from 'fs';
@@ -53,6 +53,8 @@ describe('Backup Coordinator Integration Tests', () => {
   });
 
   beforeEach(async () => {
+    vi.restoreAllMocks();
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     if (fs.existsSync(tempBackupDir)) {
       fs.rmSync(tempBackupDir, { recursive: true, force: true });
     }

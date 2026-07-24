@@ -61,6 +61,18 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
 
       listed++;
 
+      // Print in-place progress update
+      const currentCount = saved + failed + 1;
+      const progressTotal = config.maxChats !== null
+        ? (response.total !== undefined ? Math.min(config.maxChats, response.total) : config.maxChats)
+        : response.total;
+
+      if (progressTotal !== undefined) {
+        process.stdout.write(`\rSaving personal chats... ${currentCount}/${progressTotal}`);
+      } else {
+        process.stdout.write(`\rSaving personal chats... ${currentCount}`);
+      }
+
       // Enforce a 1000ms delay between consecutive conversation fetches
       if (listed > 1) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -109,6 +121,11 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
     } else if (items.length < limit) {
       finished = true;
     }
+  }
+
+  // Print newline to clear the progress line
+  if (listed > 0) {
+    process.stdout.write('\n');
   }
 
   return { listed, saved, failed };

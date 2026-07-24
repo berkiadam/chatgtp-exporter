@@ -45,6 +45,7 @@ describe('Personal Chat Export E2E Tests', () => {
     vi.restoreAllMocks();
     logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     
     if (fs.existsSync(tempBackupDir)) {
       fs.rmSync(tempBackupDir, { recursive: true, force: true });
