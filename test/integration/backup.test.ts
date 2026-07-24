@@ -1,0 +1,301 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { chromium, Browser, BrowserContext, Page } from 'playwright';
+import { exportPersonalChats } from '../../src/backup.js';
+import * as fs from 'fs';
+import * as path from 'path';
+
+function createMockConversation(id: string, title: string) {
+  return {
+    id,
+    title,
+    current_node: 'node-2',
+    default_model_slug: 'gpt-4o',
+    create_time: 1700000000,
+    mapping: {
+      'node-1': {
+        id: 'node-1',
+        parent: null,
+        message: {
+          id: 'msg-1',
+          author: { role: 'user' },
+          content: { parts: [`User query in ${title}`] },
+          create_time: 1700000000
+        }
+      },
+      'node-2': {
+        id: 'node-2',
+        parent: 'node-1',
+        message: {
+          id: 'msg-2',
+          author: { role: 'assistant' },
+          content: { parts: [`Assistant reply in ${title}`] },
+          create_time: 1700000001
+        }
+      }
+    }
+  };
+}
+
+describe('Backup Coordinator Integration Tests', () => {
+  let browser: Browser;
+  let context: BrowserContext;
+  let page: Page;
+  const tempBackupDir = './temp-backup-integration-backup';
+
+  beforeAll(async () => {
+    browser = await chromium.launch({ headless: true });
+  });
+
+  afterAll(async () => {
+    if (browser) {
+      await browser.close();
+    }
+  });
+
+  beforeEach(async () => {
+    if (fs.existsSync(tempBackupDir)) {
+      fs.rmSync(tempBackupDir, { recursive: true, force: true });
+    }
+    context = await browser.newContext();
+    page = await context.newPage();
+
+    // Default mock for session API
+    await page.route('https://chatgpt.com/api/auth/session', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          accessToken: 'mock-access-token',
+          account: { id: 'mock-account-id' }
+        })
+      });
+    });
+
+    // Default mock for main ChatGPT page
+    await page.route('https://chatgpt.com/', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><body>Mock ChatGPT Home</body></html>'
+      });
+    });
+
+    await page.goto('https://chatgpt.com/');
+  });
+
+  afterEach(async () => {
+    await context.close();
+    if (fs.existsSync(tempBackupDir)) {
+      fs.rmSync(tempBackupDir, { recursive: true, force: true });
+    }
+  });
+
+  it('TC-03-08: Happy Path - should fetch all conversations across pages and convert to markdown', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: null,
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    // Mock page 1 of conversations list: offset 0, limit 28 -> return 2 items
+    await page.route(/.*backend-api\/conversations\?offset=0.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            { id: 'chat-1', title: 'Világos Kávé', create_time: 1700000000 },
+            { id: 'chat-2', title: 'Sötét Kávé', create_time: 1700000001 }
+          ],
+          total: 3,
+          limit: 28,
+          offset: 0
+        })
+      });
+    });
+
+    // Mock page 2 of conversations list: offset 28 -> return 1 item
+    await page.route(/.*backend-api\/conversations\?offset=28.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            { id: 'chat-3', title: 'Zöld Tea', create_time: 1700000002 }
+          ],
+          total: 3,
+          limit: 28,
+          offset: 28
+        })
+      });
+    });
+
+    // Mock individual chat details API
+    await page.route(/.*backend-api\/conversation\/chat-1$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-1', 'Világos Kávé'))
+      });
+    });
+
+    await page.route(/.*backend-api\/conversation\/chat-2$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-2', 'Sötét Kávé'))
+      });
+    });
+
+    await page.route(/.*backend-api\/conversation\/chat-3$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-3', 'Zöld Tea'))
+      });
+    });
+
+    const summary = await exportPersonalChats(config, page);
+
+    expect(summary).toEqual({ listed: 3, saved: 3, failed: 0 });
+
+    const savedFiles = fs.readdirSync(path.join(tempBackupDir, 'chats')).filter(f => f.endsWith('.md'));
+    expect(savedFiles.length).toBe(3);
+    
+    // Check naming
+    expect(savedFiles[0]).toBe('001-vilagos-kave.md');
+    expect(savedFiles[1]).toBe('002-sotet-kave.md');
+    expect(savedFiles[2]).toBe('003-zold-tea.md');
+
+    // Check content of 001
+    const content = fs.readFileSync(path.join(tempBackupDir, 'chats', '001-vilagos-kave.md'), 'utf8');
+    expect(content).toContain('conversation_id: "chat-1"');
+    expect(content).toContain('### Felhasználó\nUser query in Világos Kávé');
+    expect(content).toContain('### ChatGPT\nAssistant reply in Világos Kávé');
+  });
+
+  it('TC-03-09: Limit maxChats - should stop exporting once maxChats limit is reached', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: 1, // Only export 1 chat
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    await page.route(/.*backend-api\/conversations.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            { id: 'chat-1', title: 'Világos Kávé', create_time: 1700000000 },
+            { id: 'chat-2', title: 'Sötét Kávé', create_time: 1700000001 }
+          ],
+          total: 2,
+          limit: 28,
+          offset: 0
+        })
+      });
+    });
+
+    await page.route(/.*backend-api\/conversation\/chat-1$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-1', 'Világos Kávé'))
+      });
+    });
+
+    const summary = await exportPersonalChats(config, page);
+
+    expect(summary).toEqual({ listed: 1, saved: 1, failed: 0 });
+
+    const savedFiles = fs.readdirSync(path.join(tempBackupDir, 'chats')).filter(f => f.endsWith('.md'));
+    expect(savedFiles.length).toBe(1);
+    expect(savedFiles[0]).toBe('001-vilagos-kave.md');
+  });
+
+  it('TC-03-10: Auth Error - should throw error when conversation list API returns 401 Unauthorized', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: null,
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    await page.route(/.*backend-api\/conversations.*/, async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Unauthorized' })
+      });
+    });
+
+    await expect(exportPersonalChats(config, page)).rejects.toThrow('ChatGPT API error: 401 Unauthorized');
+  });
+
+  it('TC-03-11: Tolerates single chat fetch error - should log failure and continue with other chats', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: null,
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    await page.route(/.*backend-api\/conversations.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            { id: 'chat-1', title: 'Chat 1 Success', create_time: 1700000000 },
+            { id: 'chat-2', title: 'Chat 2 Fail 500', create_time: 1700000001 },
+            { id: 'chat-3', title: 'Chat 3 Success', create_time: 1700000002 }
+          ],
+          total: 3,
+          limit: 28,
+          offset: 0
+        })
+      });
+    });
+
+    // Chat 1: Success
+    await page.route(/.*backend-api\/conversation\/chat-1$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-1', 'Chat 1 Success'))
+      });
+    });
+
+    // Chat 2: Fail 500
+    await page.route(/.*backend-api\/conversation\/chat-2$/, async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'text/plain',
+        body: 'Internal Server Error'
+      });
+    });
+
+    // Chat 3: Success
+    await page.route(/.*backend-api\/conversation\/chat-3$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockConversation('chat-3', 'Chat 3 Success'))
+      });
+    });
+
+    const summary = await exportPersonalChats(config, page);
+
+    expect(summary).toEqual({ listed: 3, saved: 2, failed: 1 });
+
+    const savedFiles = fs.readdirSync(path.join(tempBackupDir, 'chats')).filter(f => f.endsWith('.md'));
+    expect(savedFiles.length).toBe(2);
+    
+    // Naming should be contiguous
+    expect(savedFiles[0]).toBe('001-chat-1-success.md');
+    expect(savedFiles[1]).toBe('002-chat-3-success.md');
+  });
+});

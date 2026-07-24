@@ -30,14 +30,14 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Integrációs és E2E tesztek megírása
 
-- [ ] T010         Hozd létre a mentési folyamat integrációs tesztjeit — `../../test/integration/backup.test.ts` ⟂ T011
-- [ ] T011         Hozd létre az exportálási folyamat CLI E2E tesztjét — `../../test/e2e/personal-chat-export.test.ts` ⟂ T010
-- [ ] T012 [CHECK] Futtasd: `npx vitest run test/integration/backup.test.ts test/e2e/personal-chat-export.test.ts`
+- [x] T010         Hozd létre a mentési folyamat integrációs tesztjeit — `../../test/integration/backup.test.ts` ⟂ T011
+- [x] T011         Hozd létre az exportálási folyamat CLI E2E tesztjét — `../../test/e2e/personal-chat-export.test.ts` ⟂ T010
+- [x] T012 [CHECK] Futtasd: `npx vitest run test/integration/backup.test.ts test/e2e/personal-chat-export.test.ts`
 
 ## CLI integráció
 
-- [ ] T013         Integráld az exportálási folyamatot a CLI belépési pontjába — `../../src/index.ts`
-- [ ] T014 [CHECK] Futtasd: `npx vitest run test/e2e/personal-chat-export.test.ts`
+- [x] T013         Integráld az exportálási folyamatot a CLI belépési pontjába — `../../src/index.ts`
+- [x] T014 [CHECK] Futtasd: `npx vitest run test/e2e/personal-chat-export.test.ts`
 
 ## Regressziós tesztek felülvizsgálata
 
