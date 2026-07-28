@@ -39,7 +39,8 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       ) {
         throw err;
       }
-      throw err;
+      console.warn(`Nem sikerült a projektek lekérdezése (${err.message}). Valószínűleg nem Workspace/Team fiókot használsz. Projekt mentés kihagyása.`);
+      return savedProjectChatIds;
     }
 
     const items = response.items || [];
