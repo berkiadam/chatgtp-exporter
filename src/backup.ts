@@ -107,6 +107,14 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     return { ...p, folder };
   });
 
+  console.log(`Talált projektek száma: ${finalProjects.length}`);
+  if (finalProjects.length > 0) {
+    console.log('Projektek listája:');
+    for (const project of finalProjects) {
+      console.log(`  - ${project.name}`);
+    }
+  }
+
   // Export chats for each project
   for (const project of finalProjects) {
     const conversations = [];
