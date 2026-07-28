@@ -12,23 +12,42 @@ export interface BackupSummary {
 
 function getRandomDelayMs(): number {
   if (process.env.VITEST) return 0;
-  // Pick random integer between 4 and 7 seconds, converted to ms
-  const seconds = Math.floor(Math.random() * (7 - 4 + 1)) + 4;
+  // Pick randomly from [10, 15, 20, 25] seconds
+  const choices = [10, 15, 20, 25];
+  const seconds = choices[Math.floor(Math.random() * choices.length)];
   return seconds * 1000;
 }
 
-/**
- * Fetches conversation JSON with retry logic on 429 Rate Limit error.
- */
-async function fetchConversationWithRetry(page: Page, id: string, workspaceId?: string, retries = 5, delayMs = 30000): Promise<any> {
+async function delayWithCountdown(ms: number, messagePrefix = 'Next call: '): Promise<void> {
+  if (ms <= 0) return;
+  const seconds = Math.ceil(ms / 1000);
+  for (let i = seconds; i > 0; i--) {
+    process.stdout.write(`\r${messagePrefix}${i}s...   `);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  // Clear the countdown line
+  process.stdout.write(`\r${' '.repeat(messagePrefix.length + 12)}\r`);
+}
+
+let globalBackoffDelayMs = 30000;
+
+async function fetchConversationWithRetry(page: Page, id: string, workspaceId?: string, retries = 5): Promise<any> {
+  let delayMs = globalBackoffDelayMs;
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      return await fetchConversation(page, id, workspaceId);
+      const res = await fetchConversation(page, id, workspaceId);
+      if (attempt === 1) {
+        // Decay the global backoff delay slowly back to 30s if we succeed without hitting 429
+        globalBackoffDelayMs = Math.max(30000, globalBackoffDelayMs - 5000);
+      }
+      return res;
     } catch (err: any) {
       if (err.message.includes('429') && attempt < retries) {
+        // Increase the global backoff delay because the rate limiting is still active
+        globalBackoffDelayMs = Math.min(300000, globalBackoffDelayMs * 2);
         console.log(`\nRate limit (429) hit. Waiting ${delayMs / 1000}s before retry (Attempt ${attempt}/${retries})...`);
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-        delayMs *= 2;
+        await delayWithCountdown(delayMs, 'Retry in: ');
+        delayMs = Math.min(300000, delayMs * 2);
         continue;
       }
       throw err;
@@ -151,7 +170,11 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     for (let i = 0; i < total; i++) {
       const item = conversations[i];
       if (i > 0) {
-        await new Promise((resolve) => setTimeout(resolve, getRandomDelayMs()));
+        const delay = getRandomDelayMs();
+        if (delay > 0) {
+          console.log(`\nWaiting ${delay / 1000}s before next request...`);
+          await delayWithCountdown(delay, 'Next call: ');
+        }
       }
 
       process.stdout.write(`\rsaving project: ${project.name} ${i + 1}/${total}`);
@@ -259,7 +282,11 @@ export async function exportPersonalChats(config: AuthConfig, page: Page, projec
 
       // Enforce a random jitter delay between consecutive conversation fetches
       if (listed > 1) {
-        await new Promise((resolve) => setTimeout(resolve, getRandomDelayMs()));
+        const delay = getRandomDelayMs();
+        if (delay > 0) {
+          console.log(`\nWaiting ${delay / 1000}s before next request...`);
+          await delayWithCountdown(delay, 'Next call: ');
+        }
       }
 
       try {
