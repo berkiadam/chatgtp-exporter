@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-03-ig | **Utolsó frissítés:** cycle-03
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-04-ig | **Utolsó frissítés:** cycle-04 (2026-07-28)
 
 
 # Design Drift — ChatGPT Exporter

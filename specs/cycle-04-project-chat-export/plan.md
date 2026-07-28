@@ -1,6 +1,6 @@
 # Cycle 04: Projektek és projekt-specifikus chatek mentése — Plan
 
-**Státusz:** `Task írásra kész`
+**Státusz:** `Kész`
 
 ## Cél és megközelítés
 

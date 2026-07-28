@@ -1,6 +1,6 @@
 # Cycle 04: Projektek és projekt-specifikus chatek mentése — Tasks
 
-**Státusz:** `Validálásra kész`
+**Státusz:** `Kész`
 
 ## Prerequisite dokumentumok
 

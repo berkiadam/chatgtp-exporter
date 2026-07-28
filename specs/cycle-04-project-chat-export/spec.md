@@ -1,6 +1,6 @@
 # Cycle 04: Projektek és projekt-specifikus chatek mentése
 
-**Státusz:** `Tervezésre kész`
+**Státusz:** `Kész`
 
 ## Célkitűzés
 
