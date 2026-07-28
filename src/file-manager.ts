@@ -75,3 +75,59 @@ export async function saveMarkdownChat(backupDir: string, index: number, title: 
   
   return targetPath;
 }
+
+/**
+ * Backs up existing folders/files in the projects directory to projects/backup/timestamp/
+ */
+export async function backupExistingProjects(backupDir: string): Promise<void> {
+  const projectsDir = path.resolve(backupDir, 'projects');
+  if (!fs.existsSync(projectsDir)) {
+    return;
+  }
+
+  const items = fs.readdirSync(projectsDir);
+  const itemsToMove = items.filter(item => item !== 'backup');
+  if (itemsToMove.length === 0) {
+    return;
+  }
+
+  const timestamp = getLocalTimestamp();
+  const backupPath = path.join(projectsDir, 'backup', timestamp);
+  fs.mkdirSync(backupPath, { recursive: true });
+
+  for (const item of itemsToMove) {
+    const srcPath = path.join(projectsDir, item);
+    const destPath = path.join(backupPath, item);
+    fs.renameSync(srcPath, destPath);
+  }
+}
+
+/**
+ * Saves a formatted markdown chat file under the projects/{projectFolder} directory.
+ */
+export async function saveProjectMarkdownChat(
+  backupDir: string,
+  projectFolder: string,
+  index: number,
+  title: string,
+  content: string
+): Promise<string> {
+  const projectDir = path.resolve(backupDir, 'projects', projectFolder);
+
+  if (!fs.existsSync(projectDir)) {
+    fs.mkdirSync(projectDir, { recursive: true });
+  }
+
+  const baseName = sanitizeFilename(title)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  const filename = `${String(index).padStart(3, '0')}-${baseName}.md`;
+  const targetPath = path.join(projectDir, filename);
+
+  fs.writeFileSync(targetPath, content, 'utf8');
+
+  return targetPath;
+}
+

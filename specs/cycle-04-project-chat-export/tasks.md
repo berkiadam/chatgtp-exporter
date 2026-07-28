@@ -24,9 +24,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## File Manager fejlesztése
 
-- [ ] T007 [RED]   Írd meg a unit teszteket a backupExistingProjects rotáció (üres és nem üres mappák) kezelésére — [file-manager.test.ts](../../test/unit/file-manager.test.ts) — plan.md § Unit tesztek
-- [ ] T008 [GREEN] Implementáld a backupExistingProjects rotációt és a saveProjectMarkdownChat projekt chat mentési függvényt — [file-manager.ts](../../src/file-manager.ts) — plan.md § Tervezett módosítások
-- [ ] T009 [CHECK] Futtasd: `npm test -- test/unit/file-manager.test.ts`
+- [x] T007 [RED]   Írd meg a unit teszteket a backupExistingProjects rotáció (üres és nem üres mappák) kezelésére — [file-manager.test.ts](../../test/unit/file-manager.test.ts) — plan.md § Unit tesztek
+- [x] T008 [GREEN] Implementáld a backupExistingProjects rotációt és a saveProjectMarkdownChat projekt chat mentési függvényt — [file-manager.ts](../../src/file-manager.ts) — plan.md § Tervezett módosítások
+- [x] T009 [CHECK] Futtasd: `npm test -- test/unit/file-manager.test.ts`
 
 ## Backup vezérlés és CLI integráció
 
