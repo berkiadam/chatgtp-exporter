@@ -10,6 +10,8 @@ export interface BackupSummary {
   failed: number;
 }
 
+const FETCH_DELAY_MS = process.env.VITEST ? 0 : 3000;
+
 /**
  * Fetches conversation JSON with retry logic on 429 Rate Limit error.
  */
@@ -136,7 +138,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     for (let i = 0; i < total; i++) {
       const item = conversations[i];
       if (i > 0) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await new Promise((resolve) => setTimeout(resolve, FETCH_DELAY_MS));
       }
 
       process.stdout.write(`\rsaving project: ${project.name} ${i + 1}/${total}`);
@@ -242,9 +244,9 @@ export async function exportPersonalChats(config: AuthConfig, page: Page, projec
         process.stdout.write(`\rSaving personal chats... ${currentCount}`);
       }
 
-      // Enforce a 1000ms delay between consecutive conversation fetches
+      // Enforce a FETCH_DELAY_MS delay between consecutive conversation fetches
       if (listed > 1) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await new Promise((resolve) => setTimeout(resolve, FETCH_DELAY_MS));
       }
 
       try {
