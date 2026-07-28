@@ -129,3 +129,114 @@ export async function fetchConversationsPage(page: Page, offset: number, limit: 
   }, { offsetVal: offset, limitVal: limit });
 }
 
+/**
+ * Fetches a page of workspace projects from the ChatGPT internal API using the browser page context.
+ */
+export async function fetchProjectsPage(page: Page, cursor?: string, workspaceId?: string): Promise<any> {
+  return await page.evaluate(async ({ cursorVal, wsId }) => {
+    let accessToken = '';
+    let accountId = '';
+    
+    try {
+      const sessionRes = await fetch('/api/auth/session');
+      if (sessionRes.status === 200) {
+        const session = await sessionRes.json();
+        accessToken = session.accessToken || '';
+        accountId = session.account?.id || '';
+      }
+    } catch (e) {
+      console.warn('Failed to retrieve session info:', e);
+    }
+
+    const headers: Record<string, string> = {
+      'Accept': 'application/json',
+    };
+
+    if (accessToken) {
+      headers['Authorization'] = `Bearer ${accessToken}`;
+    }
+
+    const targetAccountId = wsId || accountId;
+    if (targetAccountId) {
+      headers['ChatGPT-Account-ID'] = targetAccountId;
+    }
+
+    let url = `/backend-api/gizmos/snorlax/sidebar?owned_only=true&conversations_per_gizmo=0&limit=100`;
+    if (cursorVal) {
+      url += `&cursor=${encodeURIComponent(cursorVal)}`;
+    }
+
+    const response = await fetch(url, { headers });
+    
+    if (response.status !== 200) {
+      const statusMap: Record<number, string> = {
+        400: 'Bad Request',
+        401: 'Unauthorized',
+        403: 'Forbidden',
+        404: 'Not Found',
+        500: 'Internal Server Error'
+      };
+      const statusText = statusMap[response.status] || response.statusText || '';
+      const suffix = statusText ? ` ${statusText}` : '';
+      throw new Error(`ChatGPT API error: ${response.status}${suffix}`);
+    }
+    return await response.json();
+  }, { cursorVal: cursor, wsId: workspaceId });
+}
+
+/**
+ * Fetches a page of conversations for a specific project from the ChatGPT internal API using the browser page context.
+ */
+export async function fetchProjectConversationsPage(page: Page, gizmoId: string, cursor?: string, workspaceId?: string): Promise<any> {
+  return await page.evaluate(async ({ gId, cursorVal, wsId }) => {
+    let accessToken = '';
+    let accountId = '';
+    
+    try {
+      const sessionRes = await fetch('/api/auth/session');
+      if (sessionRes.status === 200) {
+        const session = await sessionRes.json();
+        accessToken = session.accessToken || '';
+        accountId = session.account?.id || '';
+      }
+    } catch (e) {
+      console.warn('Failed to retrieve session info:', e);
+    }
+
+    const headers: Record<string, string> = {
+      'Accept': 'application/json',
+    };
+
+    if (accessToken) {
+      headers['Authorization'] = `Bearer ${accessToken}`;
+    }
+
+    const targetAccountId = wsId || accountId;
+    if (targetAccountId) {
+      headers['ChatGPT-Account-ID'] = targetAccountId;
+    }
+
+    let url = `/backend-api/gizmos/${encodeURIComponent(gId)}/conversations?limit=100&owned_only=true`;
+    if (cursorVal) {
+      url += `&cursor=${encodeURIComponent(cursorVal)}`;
+    }
+
+    const response = await fetch(url, { headers });
+    
+    if (response.status !== 200) {
+      const statusMap: Record<number, string> = {
+        400: 'Bad Request',
+        401: 'Unauthorized',
+        403: 'Forbidden',
+        404: 'Not Found',
+        500: 'Internal Server Error'
+      };
+      const statusText = statusMap[response.status] || response.statusText || '';
+      const suffix = statusText ? ` ${statusText}` : '';
+      throw new Error(`ChatGPT API error: ${response.status}${suffix}`);
+    }
+    return await response.json();
+  }, { gId: gizmoId, cursorVal: cursor, wsId: workspaceId });
+}
+
+

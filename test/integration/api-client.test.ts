@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { chromium, Browser, BrowserContext, Page } from 'playwright';
-import { fetchConversation, saveConversationJson } from '../../src/api-client.js';
+import { fetchConversation, saveConversationJson, fetchProjectsPage, fetchProjectConversationsPage } from '../../src/api-client.js';
 import { launchAuthenticatedBrowser } from '../../src/auth.js';
 import * as fs from 'fs';
 
@@ -125,5 +125,41 @@ describe('API Client Integration Tests', () => {
     if (fs.existsSync(invalidPath)) {
       fs.unlinkSync(invalidPath);
     }
+  });
+
+  it('TC-04-04: fetchProjectsPage - successful fetch', async () => {
+    const mockResponse = { items: [{ id: 'gizmo-1', name: 'Project A' }], cursor: 'next-cursor-1' };
+    await page.route(/\/backend-api\/gizmos\/snorlax\/sidebar/, async (route) => {
+      const headers = route.request().headers();
+      expect(headers['chatgpt-account-id']).toBe('test-workspace');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockResponse)
+      });
+    });
+
+    const result = await fetchProjectsPage(page, undefined, 'test-workspace');
+    expect(result).toEqual(mockResponse);
+    await page.unroute(/\/backend-api\/gizmos\/snorlax\/sidebar/);
+  });
+
+  it('TC-04-05: fetchProjectConversationsPage - successful fetch', async () => {
+    const gizmoId = 'g-p-123';
+    const mockResponse = { items: [{ id: 'conv-1', title: 'Conversation A' }], cursor: 'next-cursor-2' };
+    const routeRegex = new RegExp(`/backend-api/gizmos/${gizmoId}/conversations`);
+    await page.route(routeRegex, async (route) => {
+      const headers = route.request().headers();
+      expect(headers['chatgpt-account-id']).toBe('test-workspace-2');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockResponse)
+      });
+    });
+
+    const result = await fetchProjectConversationsPage(page, gizmoId, undefined, 'test-workspace-2');
+    expect(result).toEqual(mockResponse);
+    await page.unroute(routeRegex);
   });
 });
