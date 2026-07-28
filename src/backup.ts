@@ -16,6 +16,8 @@ export interface BackupSummary {
 export async function exportProjects(config: AuthConfig, page: Page): Promise<Set<string>> {
   const savedProjectChatIds = new Set<string>();
 
+  console.log('Starting projects export...');
+
   // Rotate existing projects directory if it exists
   await backupExistingProjects(config.backupDir);
 
@@ -50,7 +52,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     }
 
     for (const item of items) {
-      const gizmo = item.resource?.gizmo || item.gizmo;
+      const gizmo = item.resource?.gizmo || item.gizmo?.gizmo || item.gizmo;
       const id = gizmo?.id || item.id;
       const name = gizmo?.display?.name || item.name || 'Untitled Project';
       if (!id) continue;
@@ -155,6 +157,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
  * Coordinates the personal chats export process, including pagination, delays, file saving, and error handling.
  */
 export async function exportPersonalChats(config: AuthConfig, page: Page, projectChatIds?: Set<string>): Promise<BackupSummary> {
+  console.log('Starting personal chats export...');
   // First, back up any existing markdown files to a timestamped folder
   await backupExistingChats(config.backupDir);
 
