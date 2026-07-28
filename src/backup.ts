@@ -15,7 +15,7 @@ const FETCH_DELAY_MS = process.env.VITEST ? 0 : 3000;
 /**
  * Fetches conversation JSON with retry logic on 429 Rate Limit error.
  */
-async function fetchConversationWithRetry(page: Page, id: string, workspaceId?: string, retries = 3, delayMs = 10000): Promise<any> {
+async function fetchConversationWithRetry(page: Page, id: string, workspaceId?: string, retries = 5, delayMs = 30000): Promise<any> {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       return await fetchConversation(page, id, workspaceId);
