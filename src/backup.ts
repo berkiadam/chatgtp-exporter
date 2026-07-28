@@ -10,7 +10,7 @@ export interface BackupSummary {
   failed: number;
 }
 
-const FETCH_DELAY_MS = process.env.VITEST ? 0 : 3000;
+const FETCH_DELAY_MS = process.env.VITEST ? 0 : 6000;
 
 /**
  * Fetches conversation JSON with retry logic on 429 Rate Limit error.
