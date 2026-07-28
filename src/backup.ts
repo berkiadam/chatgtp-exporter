@@ -135,12 +135,30 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
   }
 
   // Export chats for each project
-  for (const project of finalProjects) {
+  for (let pIdx = 0; pIdx < finalProjects.length; pIdx++) {
+    const project = finalProjects[pIdx];
     const conversations = [];
     let hasMoreConvs = true;
     let convCursor: string | undefined = undefined;
+    let pageIndex = 0;
+
+    if (pIdx > 0) {
+      // Delay between projects
+      const delay = getRandomDelayMs();
+      if (delay > 0) {
+        console.log(`\nWaiting ${delay / 1000}s before fetching next project...`);
+        await delayWithCountdown(delay, 'Next project: ');
+      }
+    }
 
     while (hasMoreConvs) {
+      if (pageIndex > 0) {
+        // Delay between pagination pages within the same project
+        const delay = getRandomDelayMs();
+        if (delay > 0) {
+          await delayWithCountdown(delay, 'Next page: ');
+        }
+      }
       let response;
       try {
         response = await fetchProjectConversationsPage(page, project.id, convCursor);
@@ -159,6 +177,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       const items = response.items || [];
       conversations.push(...items);
       convCursor = response.cursor;
+      pageIndex++;
       if (!convCursor || items.length === 0) {
         hasMoreConvs = false;
       }
