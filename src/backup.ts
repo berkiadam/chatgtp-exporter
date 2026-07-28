@@ -12,8 +12,8 @@ export interface BackupSummary {
 
 function getRandomDelayMs(): number {
   if (process.env.VITEST) return 0;
-  // Pick randomly from [10, 15, 20, 25] seconds
-  const choices = [10, 15, 20, 25];
+  // Pick randomly from [20, 25, 30, 35] seconds — ~2-3 requests/min, safely under ChatGPT Team rate limit
+  const choices = [20, 25, 30, 35];
   const seconds = choices[Math.floor(Math.random() * choices.length)];
   return seconds * 1000;
 }
