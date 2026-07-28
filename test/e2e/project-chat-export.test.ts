@@ -234,5 +234,8 @@ describe('Project Chat Export E2E Tests', () => {
     // Verify stdout indicator for project saves
     const writtenTexts = stdoutWriteSpy.mock.calls.map((c: any) => c.join(' ')).join('');
     expect(writtenTexts).toContain('saving project: Projekt-A');
+    // Verify the progress indicator starts at 0/N and increments up to N/N
+    expect(writtenTexts).toContain('saving project: Projekt-A 0/1');
+    expect(writtenTexts).toContain('saving project: Projekt-A 1/1');
   });
 });

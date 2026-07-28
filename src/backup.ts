@@ -86,8 +86,8 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       ) {
         throw err;
       }
-      console.warn(`Nem sikerült a projektek lekérdezése (${err.message}). Valószínűleg nem Workspace/Team fiókot használsz. Projekt mentés kihagyása.`);
-      return savedProjectChatIds;
+      console.error(`Nem sikerült a projektek lekérdezése (${err.message}). A hiányos listázás sértené a deduplikáció teljességét, ezért a script leáll.`);
+      throw err;
     }
 
     const items = response.items || [];
@@ -186,6 +186,10 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     let savedInProject = 0;
     const total = conversations.length;
 
+    // Show the initial 0/N status line as soon as the project save begins,
+    // even if the project has no conversations to save.
+    process.stdout.write(`\rsaving project: ${project.name} 0/${total}`);
+
     for (let i = 0; i < total; i++) {
       const item = conversations[i];
       if (i > 0) {
@@ -195,8 +199,6 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
           await delayWithCountdown(delay, 'Next call: ');
         }
       }
-
-      process.stdout.write(`\rsaving project: ${project.name} ${i + 1}/${total}`);
 
       try {
         const chatJson = await fetchConversationWithRetry(page, item.id, item.workspace_id);
@@ -219,11 +221,11 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
         }
         console.error(`\nFailed to export project conversation "${item.title || 'Untitled'}" (ID: ${item.id}): ${err.message}`);
       }
+
+      process.stdout.write(`\rsaving project: ${project.name} ${i + 1}/${total}`);
     }
 
-    if (total > 0) {
-      process.stdout.write('\n');
-    }
+    process.stdout.write('\n');
   }
 
   return savedProjectChatIds;
