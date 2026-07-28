@@ -11,6 +11,25 @@ export interface BackupSummary {
 }
 
 /**
+ * Fetches conversation JSON with retry logic on 429 Rate Limit error.
+ */
+async function fetchConversationWithRetry(page: Page, id: string, workspaceId?: string, retries = 3, delayMs = 10000): Promise<any> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await fetchConversation(page, id, workspaceId);
+    } catch (err: any) {
+      if (err.message.includes('429') && attempt < retries) {
+        console.log(`\nRate limit (429) hit. Waiting ${delayMs / 1000}s before retry (Attempt ${attempt}/${retries})...`);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        delayMs *= 2;
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+/**
  * Exports all workspace projects and their chats, returning a Set of saved conversation IDs.
  */
 export async function exportProjects(config: AuthConfig, page: Page): Promise<Set<string>> {
@@ -123,7 +142,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       process.stdout.write(`\rsaving project: ${project.name} ${i + 1}/${total}`);
 
       try {
-        const chatJson = await fetchConversation(page, item.id, item.workspace_id);
+        const chatJson = await fetchConversationWithRetry(page, item.id, item.workspace_id);
         const now = new Date();
         const localTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
@@ -229,7 +248,7 @@ export async function exportPersonalChats(config: AuthConfig, page: Page, projec
       }
 
       try {
-        const chatJson = await fetchConversation(page, item.id, item.workspace_id);
+        const chatJson = await fetchConversationWithRetry(page, item.id, item.workspace_id);
         
         // Generate local save timestamp (YYYY-MM-DD HH:mm)
         const now = new Date();
