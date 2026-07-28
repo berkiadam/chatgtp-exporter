@@ -161,7 +161,7 @@ export async function fetchProjectsPage(page: Page, cursor?: string, workspaceId
       headers['ChatGPT-Account-ID'] = targetAccountId;
     }
 
-    let url = `/backend-api/gizmos/snorlax/sidebar?owned_only=true&conversations_per_gizmo=0&limit=50`;
+    let url = `/backend-api/gizmos/snorlax/sidebar?owned_only=false&conversations_per_gizmo=0&limit=50`;
     if (cursorVal) {
       url += `&cursor=${encodeURIComponent(cursorVal)}`;
     }
@@ -216,7 +216,7 @@ export async function fetchProjectConversationsPage(page: Page, gizmoId: string,
       headers['ChatGPT-Account-ID'] = targetAccountId;
     }
 
-    let url = `/backend-api/gizmos/${encodeURIComponent(gId)}/conversations?limit=50&owned_only=true`;
+    let url = `/backend-api/gizmos/${encodeURIComponent(gId)}/conversations?limit=50&owned_only=false`;
     if (cursorVal) {
       url += `&cursor=${encodeURIComponent(cursorVal)}`;
     }
