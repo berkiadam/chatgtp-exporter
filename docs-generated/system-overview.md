@@ -113,7 +113,7 @@ A projektek csevegései a `projects/<projekt-mappa>/` alá kerülnek, szintén s
 
 A script automatikusan exportálja a ChatGPT workspace projektek összes csevegését, megelőzve a személyes csevegések mentését. A projekt-exportálás folyamata:
 
-1. A projektek listája a `/backend-api/gizmos/snorlax/sidebar` végpontról kerül lekérésre (lapozással, limit: 50).
+1. A projektek listája a `/backend-api/gizmos/snorlax/sidebar` végpontról kerül lekérésre (lapozással, limit: 100, owned_only: true).
 2. Minden projekthez a csevegések listája a `/backend-api/gizmos/<id>/conversations` végpontról kerül lekérésre.
 3. Az egyes csevegések letöltése a személyes chateknél megismert `fetchConversationWithRetry()` mechanizmussal történik, exponenciális backoff-fal (kezdeti 30s, max 300s, 5 kísérlet).
 4. A projekt csevegések ID-jai kizárásra kerülnek a személyes chat exportból (duplikáció elkerülése).

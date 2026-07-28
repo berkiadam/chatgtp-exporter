@@ -12,7 +12,7 @@
 - **Projekt-export** (`src/backup.ts` — `exportProjects`):
   Workspace/Team projektek listázása és projekt-specifikus csevegések exportálása a személyes csevegések előtt. A mentett projekt-chat ID-k kizárásra kerülnek a személyes chat exportból (duplikáció elkerülése).
 - **Projekt API végpontok** (`src/api-client.ts` — `fetchProjectsPage`, `fetchProjectConversationsPage`):
-  A `/backend-api/gizmos/snorlax/sidebar` végpont lekérdezi az összes workspace projektet (lapozással, `owned_only=false`). A `/backend-api/gizmos/<id>/conversations` végpont lekérdezi egy adott projekt csevegéseit.
+  A `/backend-api/gizmos/snorlax/sidebar` végpont lekérdezi az összes workspace projektet (lapozással, `owned_only=true`, `limit=100`, a 09-review Must Fix javítás után a spec.md-nek megfelelően). A `/backend-api/gizmos/<id>/conversations` végpont lekérdezi egy adott projekt csevegéseit (`owned_only=true`, `limit=100`).
 - **Projekt fájlkezelés** (`src/file-manager.ts` — `backupExistingProjects`, `saveProjectMarkdownChat`):
   A projekt csevegések a `projects/<projektmappa>/` mappába kerülnek, sorszámozva. Névütközés esetén `<név>-<id>` formátum.
 - **Session token caching** (`src/api-client.ts` — `getSession`):

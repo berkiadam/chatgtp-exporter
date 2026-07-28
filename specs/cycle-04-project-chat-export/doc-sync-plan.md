@@ -515,3 +515,18 @@ Nincs.
 **Mappa-index:** `system-overview.md`, `architecture.md`, `CHANGELOG.md`, `design-drift.md`, `README.md` — mind szerepel, nem változott a lista.  
 **Coverage-marker:** system-overview.md, architecture.md, CHANGELOG.md, design-drift.md, README.md — mind cycle-04-ra bumpolandó.  
 **Feltételes API-check:** SKIP — a `conventions.md` `## Projekt referenciák` szekciója nem deklarál API-leírót (Nincs).
+
+---
+
+## Utólagos kiegészítés — 09-review Must Fix javítások szinkronja (2026-07-28)
+
+A 09-review önjavító hurka 4 kódváltozást hozott (RV001/RV002: `owned_only=true&limit=100`; RV004: hibakezelés `exit 1`; RV005: progress indicator `0/N` kezdőérték) a `feature/cycle-04-project-chat-export` ágon (commit `725b270`). Ez a szekció ezek doc-sync szinkronját rögzíti — bounded scope (DS9), nem új terv.
+
+- [x] docs-generated/system-overview.md — reconciliation — 116. sor: "limit: 50" → "limit: 100, owned_only: true" a projektlista lekérés leírásában (scope: Workspace/Team projektek exportálása, 9. pont)
+- [x] docs-generated/architecture.md — reconciliation — `fetchProjectsPage` leírás: "limit: 50, owned_only: false" → "limit: 100, owned_only: true" (scope: `src/api-client.ts` komponens leírás)
+- [x] docs-generated/CHANGELOG.md — reconciliation — cycle-04 szekció "Projekt API végpontok" bekezdés: `owned_only=false` → `owned_only=true`, `limit=100` pontosítás
+- [x] docs-generated/design-drift.md — nincs teendő — a 3 kódváltozás a spec.md-hez való visszaigazítás (09-review Must Fix), nem HLD/LLD-szándék elleni új eltérés
+- [x] docs-generated/README.md — nincs teendő — a mappa-index tartalma nem változik
+- [x] RV004 (hibakezelés warning→throw) — nincs teendő — a docs-generated eddig sem részletezte a nem-auth hibaágat konkrétan, nincs elavult mondat
+- [x] RV005 (progress indicator 0/N) — nincs teendő — a docs-generated nem specifikálja a progress indicator pontos kezdőértékét, implementációs részlet szint
+- [x] DS22 konzisztencia-kapu újrafuttatása — lásd lent
