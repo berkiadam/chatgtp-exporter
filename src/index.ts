@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { handleAuthentication, AuthConfig, launchAuthenticatedBrowser } from './auth.js';
-import { exportPersonalChats } from './backup.js';
+import { exportPersonalChats, exportProjects } from './backup.js';
 
 export function loadConfig(configPath: string = 'config.json'): AuthConfig {
   const defaults: AuthConfig = {
@@ -39,7 +39,8 @@ export async function main() {
       const { browser, page } = await launchAuthenticatedBrowser(config);
       
       try {
-        const summary = await exportPersonalChats(config, page);
+        const projectChatIds = await exportProjects(config, page);
+        const summary = await exportPersonalChats(config, page, projectChatIds);
         console.log(`Mentett chatek száma: ${summary.saved}`);
         console.log(`Sikertelen chatek száma: ${summary.failed}`);
         console.log(`Összesen listázott chatek száma: ${summary.listed}`);

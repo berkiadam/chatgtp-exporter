@@ -1,6 +1,6 @@
 # Cycle 04: Projektek és projekt-specifikus chatek mentése — Tasks
 
-**Státusz:** `Implementálásra kész`
+**Státusz:** `Validálásra kész`
 
 ## Prerequisite dokumentumok
 
@@ -30,12 +30,12 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Backup vezérlés és CLI integráció
 
-- [ ] T010 [RED]   Írd meg az E2E tesztet a projektek, projekt-csevegések letöltésére, rotációra és a deduplikáció ellenőrzésére Playwright hálózati szintű mockolással — [project-chat-export.test.ts](../../test/e2e/project-chat-export.test.ts) — plan.md § E2E tesztek
-- [ ] T011 [GREEN] Implementáld a projekt és csevegés lekérő fő logikát az exportProjects függvényben, valamint add hozzá a deduplikációt az exportPersonalChats függvényhez — [backup.ts](../../src/backup.ts) — plan.md § Tervezett módosítások
-- [ ] T012 [GREEN] Egészítsd ki a CLI belépési pont main() függvényét az exportProjects meghívásával és az API hiba/re-auth kezeléssel — [index.ts](../../src/index.ts) — plan.md § Tervezett módosítások
-- [ ] T013 [CHECK] Futtasd: `npm test -- test/e2e/project-chat-export.test.ts`
-- [ ] T014 [CHECK] Futtasd: `npm run typecheck`
+- [x] T010 [RED]   Írd meg az E2E tesztet a projektek, projekt-csevegések letöltésére, rotációra és a deduplikáció ellenőrzésére Playwright hálózati szintű mockolással — [project-chat-export.test.ts](../../test/e2e/project-chat-export.test.ts) — plan.md § E2E tesztek
+- [x] T011 [GREEN] Implementáld a projekt és csevegés lekérő fő logikát az exportProjects függvényben, valamint add hozzá a deduplikációt az exportPersonalChats függvényhez — [backup.ts](../../src/backup.ts) — plan.md § Tervezett módosítások
+- [x] T012 [GREEN] Egészítsd ki a CLI belépési pont main() függvényét az exportProjects meghívásával és az API hiba/re-auth kezeléssel — [index.ts](../../src/index.ts) — plan.md § Tervezett módosítások
+- [x] T013 [CHECK] Futtasd: `npm test -- test/e2e/project-chat-export.test.ts`
+- [x] T014 [CHECK] Futtasd: `npm run typecheck`
 
 ## Regressziós tesztek felülvizsgálata
 
-- [ ] TREG1 Ellenőrizd / frissítsd: [personal-chat-export.test.ts](../../test/e2e/personal-chat-export.test.ts) — érintett, mert a main() CLI belépési pont változik, ellenőrizni kell, hogy a személyes chatek mentése továbbra is helyesen fut-e
+- [x] TREG1 Ellenőrizd / frissítsd: [personal-chat-export.test.ts](../../test/e2e/personal-chat-export.test.ts) — érintett, mert a main() CLI belépési pont változik, ellenőrizni kell, hogy a személyes chatek mentése továbbra is helyesen fut-e

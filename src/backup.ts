@@ -1,8 +1,8 @@
 import { Page } from 'playwright';
 import { AuthConfig } from './auth.js';
-import { fetchConversation, fetchConversationsPage } from './api-client.js';
-import { convertToMarkdown } from './markdown-converter.js';
-import { backupExistingChats, saveMarkdownChat } from './file-manager.js';
+import { fetchConversation, fetchConversationsPage, fetchProjectsPage, fetchProjectConversationsPage } from './api-client.js';
+import { convertToMarkdown, sanitizeFilename } from './markdown-converter.js';
+import { backupExistingChats, saveMarkdownChat, backupExistingProjects, saveProjectMarkdownChat } from './file-manager.js';
 
 export interface BackupSummary {
   listed: number;
@@ -11,9 +11,148 @@ export interface BackupSummary {
 }
 
 /**
+ * Exports all workspace projects and their chats, returning a Set of saved conversation IDs.
+ */
+export async function exportProjects(config: AuthConfig, page: Page): Promise<Set<string>> {
+  const savedProjectChatIds = new Set<string>();
+
+  // Rotate existing projects directory if it exists
+  await backupExistingProjects(config.backupDir);
+
+  // Collect all projects
+  const projects: Array<{ id: string; name: string; folder: string }> = [];
+  const nameCounts: Record<string, number> = {};
+
+  let hasMoreProjects = true;
+  let projectsCursor: string | undefined = undefined;
+
+  while (hasMoreProjects) {
+    let response;
+    try {
+      response = await fetchProjectsPage(page, projectsCursor);
+    } catch (err: any) {
+      if (
+        err.message.includes('401') ||
+        err.message.includes('403') ||
+        err.message.includes('Unauthorized') ||
+        err.message.includes('Forbidden')
+      ) {
+        throw err;
+      }
+      throw err;
+    }
+
+    const items = response.items || [];
+    if (items.length === 0) {
+      hasMoreProjects = false;
+      break;
+    }
+
+    for (const item of items) {
+      const id = item.gizmo?.id || item.id;
+      const name = item.gizmo?.display?.name || item.name || 'Untitled Project';
+      if (!id) continue;
+
+      const normalized = sanitizeFilename(name)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+      projects.push({ id, name, folder: normalized });
+      nameCounts[normalized] = (nameCounts[normalized] || 0) + 1;
+    }
+
+    projectsCursor = response.cursor;
+    if (!projectsCursor) {
+      hasMoreProjects = false;
+    }
+  }
+
+  // Resolve naming conflicts
+  const finalProjects = projects.map(p => {
+    let folder = p.folder;
+    if (nameCounts[p.folder] > 1) {
+      folder = `${p.folder}-${p.id}`;
+    }
+    return { ...p, folder };
+  });
+
+  // Export chats for each project
+  for (const project of finalProjects) {
+    const conversations = [];
+    let hasMoreConvs = true;
+    let convCursor: string | undefined = undefined;
+
+    while (hasMoreConvs) {
+      let response;
+      try {
+        response = await fetchProjectConversationsPage(page, project.id, convCursor);
+      } catch (err: any) {
+        if (
+          err.message.includes('401') ||
+          err.message.includes('403') ||
+          err.message.includes('Unauthorized') ||
+          err.message.includes('Forbidden')
+        ) {
+          throw err;
+        }
+        throw err;
+      }
+
+      const items = response.items || [];
+      conversations.push(...items);
+      convCursor = response.cursor;
+      if (!convCursor || items.length === 0) {
+        hasMoreConvs = false;
+      }
+    }
+
+    let savedInProject = 0;
+    const total = conversations.length;
+
+    for (let i = 0; i < total; i++) {
+      const item = conversations[i];
+      if (i > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+
+      process.stdout.write(`\rsaving project: ${project.name} ${i + 1}/${total}`);
+
+      try {
+        const chatJson = await fetchConversation(page, item.id, item.workspace_id);
+        const now = new Date();
+        const localTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        const markdown = convertToMarkdown(chatJson, localTime, project.name);
+        await saveProjectMarkdownChat(config.backupDir, project.folder, savedInProject + 1, item.title || 'Untitled', markdown);
+
+        savedProjectChatIds.add(item.id);
+        savedInProject++;
+      } catch (err: any) {
+        if (
+          err.message.includes('401') ||
+          err.message.includes('403') ||
+          err.message.includes('Unauthorized') ||
+          err.message.includes('Forbidden')
+        ) {
+          throw err;
+        }
+        console.error(`\nFailed to export project conversation "${item.title || 'Untitled'}" (ID: ${item.id}): ${err.message}`);
+      }
+    }
+
+    if (total > 0) {
+      process.stdout.write('\n');
+    }
+  }
+
+  return savedProjectChatIds;
+}
+
+/**
  * Coordinates the personal chats export process, including pagination, delays, file saving, and error handling.
  */
-export async function exportPersonalChats(config: AuthConfig, page: Page): Promise<BackupSummary> {
+export async function exportPersonalChats(config: AuthConfig, page: Page, projectChatIds?: Set<string>): Promise<BackupSummary> {
   // First, back up any existing markdown files to a timestamped folder
   await backupExistingChats(config.backupDir);
 
@@ -21,6 +160,7 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
   let saved = 0;
   let failed = 0;
   let offset = 0;
+  let totalProcessed = 0;
   const limit = 28;
   let finished = false;
 
@@ -46,10 +186,15 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
       finished = true;
       break;
     }
+    totalProcessed += items.length;
 
     for (const item of items) {
       // Skip project-associated conversations (Snorlax) if any slipped through the API filter
       if (item.conversation_template_id && String(item.conversation_template_id).startsWith('g-p-')) {
+        continue;
+      }
+
+      if (projectChatIds && projectChatIds.has(item.id)) {
         continue;
       }
 
@@ -115,7 +260,7 @@ export async function exportPersonalChats(config: AuthConfig, page: Page): Promi
 
     // Stop if we reached the end of the total items
     if (response.total !== undefined) {
-      if (listed >= response.total) {
+      if (totalProcessed >= response.total) {
         finished = true;
       }
     } else if (items.length < limit) {
