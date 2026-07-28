@@ -50,8 +50,9 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     }
 
     for (const item of items) {
-      const id = item.gizmo?.id || item.id;
-      const name = item.gizmo?.display?.name || item.name || 'Untitled Project';
+      const gizmo = item.resource?.gizmo || item.gizmo;
+      const id = gizmo?.id || item.id;
+      const name = gizmo?.display?.name || item.name || 'Untitled Project';
       if (!id) continue;
 
       const normalized = sanitizeFilename(name)
