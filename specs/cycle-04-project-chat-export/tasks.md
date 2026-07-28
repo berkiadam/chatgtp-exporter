@@ -18,9 +18,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## Markdown konverter fejlesztése
 
-- [ ] T004 [RED]   Írd meg a unit tesztet a YAML frontmatter project mezőjének ellenőrzésére, ha a projectName meg van adva — [markdown-converter.test.ts](../../test/unit/markdown-converter.test.ts) — plan.md § Unit tesztek
-- [ ] T005 [GREEN] Egészítsd ki a convertToMarkdown függvényt, hogy a megadott projectName-et beillessze a YAML frontmatter project mezőjébe — [markdown-converter.ts](../../src/markdown-converter.ts) — plan.md § Tervezett módosítások
-- [ ] T006 [CHECK] Futtasd: `npm test -- test/unit/markdown-converter.test.ts`
+- [x] T004 [RED]   Írd meg a unit tesztet a YAML frontmatter project mezőjének ellenőrzésére, ha a projectName meg van adva — [markdown-converter.test.ts](../../test/unit/markdown-converter.test.ts) — plan.md § Unit tesztek
+- [x] T005 [GREEN] Egészítsd ki a convertToMarkdown függvényt, hogy a megadott projectName-et beillessze a YAML frontmatter project mezőjébe — [markdown-converter.ts](../../src/markdown-converter.ts) — plan.md § Tervezett módosítások
+- [x] T006 [CHECK] Futtasd: `npm test -- test/unit/markdown-converter.test.ts`
 
 ## File Manager fejlesztése
 

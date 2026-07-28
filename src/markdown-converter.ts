@@ -19,7 +19,7 @@ export function sanitizeFilename(title: string): string {
 /**
  * Converts ChatGPT conversation JSON into a formatted Markdown string containing active branch messages.
  */
-export function convertToMarkdown(conversationJson: any, localSaveTime: string): string {
+export function convertToMarkdown(conversationJson: any, localSaveTime: string, projectName?: string): string {
   const mapping = conversationJson.mapping || {};
   const current_node = conversationJson.current_node;
   
@@ -72,6 +72,9 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string):
   
   let md = '---\n';
   md += `conversation_id: "${convId}"\n`;
+  if (projectName) {
+    md += `project: "${projectName}"\n`;
+  }
   md += `created_at: "${createdTimeStr}"\n`;
   md += `model: "${model}"\n`;
   md += '---\n\n';

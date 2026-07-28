@@ -221,5 +221,27 @@ describe('Markdown Converter Unit Tests', () => {
       expect(markdown).toContain('Here is my image: [Csatolmány: my_cat.png] and another: [Csatolmány: file-xyz]');
     });
 
+    it('TC-04-03: should include project name in YAML frontmatter if projectName is specified', () => {
+      const mockConversation = {
+        id: 'conv-proj-1',
+        title: 'Project Chat',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: { parts: ['Hello Project'] },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00', 'Project-A');
+      expect(markdown).toContain('conversation_id: "conv-proj-1"\nproject: "Project-A"\ncreated_at: ');
+    });
   });
 });
