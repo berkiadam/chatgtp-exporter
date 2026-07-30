@@ -78,16 +78,6 @@ async function processAttachments(
         success = true;
         break;
       } catch (err: any) {
-        // Propagate authentication errors immediately to restart CLI authorization flow
-        if (
-          err.message.includes('401') ||
-          err.message.includes('403') ||
-          err.message.includes('Unauthorized') ||
-          err.message.includes('Forbidden')
-        ) {
-          throw err;
-        }
-        
         if (attempt === maxAttempts) {
           console.warn(`\n[Warning] Failed to download attachment "${att.originalName}" after ${maxAttempts} attempts: ${err.message}`);
           break;
