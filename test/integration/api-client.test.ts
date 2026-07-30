@@ -200,7 +200,7 @@ describe('API Client Integration Tests', () => {
       });
     });
 
-    const result = await downloadAttachmentAsBase64(page, downloadUrl);
+    const result = await downloadAttachmentAsBase64(page, { download_url: downloadUrl });
     expect(result).toBe(expectedBase64);
     await page.unroute(downloadUrl);
   });

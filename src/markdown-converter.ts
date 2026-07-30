@@ -64,7 +64,7 @@ export function convertToMarkdown(
   chatNumber: string,
   existingFilenames: Set<string>,
   projectName?: string
-): { markdown: string; attachments: Array<{ id: string; originalName: string; mimeType: string }> } {
+): { markdown: string; attachments: Array<{ id: string; originalName: string; mimeType: string; filename: string }> } {
   const mapping = conversationJson.mapping || {};
   const current_node = conversationJson.current_node;
   
@@ -129,7 +129,7 @@ export function convertToMarkdown(
   md += `> **Mentés időpontja:** ${localSaveTime}\n\n`;
   md += '---\n\n';
   
-  const attachmentsList: Array<{ id: string; originalName: string; mimeType: string }> = [];
+  const attachmentsList: Array<{ id: string; originalName: string; mimeType: string; filename: string }> = [];
   const attachmentIdToFilename = new Map<string, string>();
 
   // Format the message chain
@@ -150,8 +150,15 @@ export function convertToMarkdown(
           assetId = part.asset_pointer || part.id;
         }
 
+        if (assetId && assetId.startsWith('sediment://')) {
+          assetId = assetId.slice(11); // Length of 'sediment://' is 11
+        }
+
         const message = node.message;
-        const attachmentMeta = assetId ? message.metadata?.attachments?.find((att: any) => att.id === assetId) : undefined;
+        const attachmentMeta = assetId ? message.metadata?.attachments?.find((att: any) => {
+          const cleanAttId = att.id && att.id.startsWith('sediment://') ? att.id.slice(11) : att.id;
+          return cleanAttId === assetId;
+        }) : undefined;
 
         if (assetId && attachmentMeta) {
           let name = attachmentMeta?.name || part.name || '';

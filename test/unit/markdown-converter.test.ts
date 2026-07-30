@@ -488,5 +488,53 @@ describe('Markdown Converter Unit Tests', () => {
       const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', existingFilenames);
       expect(result.markdown).toContain('[attachment-file_12345.pdf](attachments/001-attachment-file_12345.pdf)');
     });
+
+    it('TC-05-05: Csatolmány sediment:// előtaggal', () => {
+      const mockConversation = {
+        id: 'conv-att-5',
+        title: 'Sediment attachment',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: {
+                parts: [
+                  {
+                    content_type: 'image_asset_pointer',
+                    asset_pointer: 'sediment://file_0000000079a48246b2e2d15f9a827bce'
+                  }
+                ]
+              },
+              metadata: {
+                attachments: [
+                  {
+                    id: 'file_0000000079a48246b2e2d15f9a827bce',
+                    name: 'elemek-listaja.png',
+                    mime_type: 'image/png'
+                  }
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const existingFilenames = new Set<string>();
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', existingFilenames);
+      expect(result.markdown).toContain('![elemek-listaja.png](attachments/001-elemek-listaja.png)');
+      expect(result.attachments).toEqual([
+        {
+          id: 'file_0000000079a48246b2e2d15f9a827bce',
+          originalName: 'elemek-listaja.png',
+          mimeType: 'image/png',
+          filename: '001-elemek-listaja.png'
+        }
+      ]);
+    });
   });
 });

@@ -45,7 +45,8 @@ async function processAttachments(
   backupDir: string,
   projectFolder: string | undefined,
   attachments: Array<{ id: string; originalName: string; mimeType: string; filename: string }>,
-  workspaceId?: string
+  workspaceId?: string,
+  conversationId?: string
 ): Promise<void> {
   const isTest = typeof process !== 'undefined' && process.env.VITEST;
   
@@ -69,12 +70,16 @@ async function processAttachments(
       try {
         // Fetch fresh download URL on each attempt in case it expired
         const downloadInfo = await fetchAttachmentDownloadUrl(page, att.id, workspaceId);
-        if (!downloadInfo.download_url) {
-          throw new Error('No download URL returned by API');
-        }
         
         // Fetch raw binary content in base64
-        base64Data = await downloadAttachmentAsBase64(page, downloadInfo.download_url);
+        // For project library files, downloadInfo.is_library_file is true and we use browser interception
+        base64Data = await downloadAttachmentAsBase64(page, {
+          download_url: downloadInfo.download_url,
+          is_library_file: (downloadInfo as any).is_library_file,
+          conversation_url: (downloadInfo as any).gizmo_id && conversationId
+            ? `/g/${(downloadInfo as any).gizmo_id}/c/${conversationId}`
+            : (downloadInfo as any).conversation_url
+        });
         success = true;
         break;
       } catch (err: any) {
@@ -321,7 +326,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
         const { markdown, attachments } = convertToMarkdown(chatJson, localTime, chatNumber, existingFilenames, project.name);
         await saveProjectMarkdownChat(config.backupDir, project.folder, savedInProject + 1, item.title || 'Untitled', markdown);
 
-        await processAttachments(page, config.backupDir, project.folder, attachments, item.workspace_id);
+        await processAttachments(page, config.backupDir, project.folder, attachments, item.workspace_id, item.id);
 
         savedProjectChatIds.add(item.id);
         savedInProject++;
@@ -441,7 +446,7 @@ export async function exportPersonalChats(config: AuthConfig, page: Page, projec
         // Save the markdown file under index (saved + 1)
         await saveMarkdownChat(config.backupDir, saved + 1, item.title || 'Untitled', markdown);
 
-        await processAttachments(page, config.backupDir, undefined, attachments, item.workspace_id);
+        await processAttachments(page, config.backupDir, undefined, attachments, item.workspace_id, item.id);
         saved++;
       } catch (err: any) {
         // Propagate authentication errors immediately

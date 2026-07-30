@@ -159,7 +159,7 @@ export async function fetchAttachmentDownloadUrl(
   page: Page,
   fileId: string,
   workspaceId?: string
-): Promise<{ download_url: string; file_name?: string; mime_type?: string }> {
+): Promise<{ download_url?: string; file_name?: string; mime_type?: string; is_library_file?: boolean; gizmo_id?: string; conversation_url?: string }> {
   const { accessToken, accountId } = await getSession(page);
   return await page.evaluate(async ({ id, wsId, token, acctId }) => {
     const headers: Record<string, string> = { 'Accept': 'application/json' };
@@ -167,16 +167,21 @@ export async function fetchAttachmentDownloadUrl(
     const targetAccountId = wsId || acctId;
     if (targetAccountId) headers['ChatGPT-Account-ID'] = targetAccountId;
 
+    // Try library endpoint first
+    try {
+      const libRes = await fetch(`/backend-api/files/${id}/simple`, { headers });
+      if (libRes.ok) {
+        const libData = await libRes.json();
+        if (libData.gizmo_id) {
+          return { is_library_file: true, gizmo_id: libData.gizmo_id, conversation_url: `/g/${libData.gizmo_id}` };
+        }
+      }
+    } catch {}
+
     const url = `/backend-api/files/download/${id}`;
     const response = await fetch(url, { headers });
     if (response.status !== 200) {
-      const statusMap: Record<number, string> = {
-        400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
-        404: 'Not Found', 500: 'Internal Server Error'
-      };
-      const statusText = statusMap[response.status] || response.statusText || '';
-      const suffix = statusText ? ` ${statusText}` : '';
-      throw new Error(`ChatGPT API error: ${response.status}${suffix}`);
+      throw new Error(`ChatGPT API error: ${response.status}`);
     }
     return await response.json();
   }, { id: fileId, wsId: workspaceId, token: accessToken, acctId: accountId });
@@ -185,8 +190,26 @@ export async function fetchAttachmentDownloadUrl(
 /**
  * Downloads a binary file in the browser context and returns it encoded as a base64 string.
  */
-export async function downloadAttachmentAsBase64(page: Page, downloadUrl: string): Promise<string> {
-  return await page.evaluate(async (url) => {
+export async function downloadAttachmentAsBase64(page: Page, data: { download_url?: string; is_library_file?: boolean; conversation_url?: string }): Promise<string> {
+  if (data.is_library_file && data.conversation_url) {
+    return new Promise((resolve, reject) => {
+      const listener = async (response: any) => {
+        if (response.url().includes('oaiusercontent.com')) {
+          try {
+            const buffer = await response.body();
+            page.off('response', listener);
+            resolve(buffer.toString('base64'));
+          } catch (e) {
+            reject(e);
+          }
+        }
+      };
+      page.on('response', listener);
+      page.goto(new URL(data.conversation_url!, 'https://chatgpt.com').toString()).catch(reject);
+    });
+  }
+
+  return await page.evaluate(async (url: string) => {
     const response = await fetch(url);
     if (response.status !== 200) {
       throw new Error(`Failed to download file from url: ${response.status} ${response.statusText}`);
@@ -206,7 +229,5 @@ export async function downloadAttachmentAsBase64(page: Page, downloadUrl: string
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
-  }, downloadUrl);
+  }, data.download_url!);
 }
-
-
