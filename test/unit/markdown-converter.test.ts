@@ -62,7 +62,8 @@ describe('Markdown Converter Unit Tests', () => {
         }
       };
 
-      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', new Set());
+      const markdown = result.markdown;
       
       // Should contain the active branch messages in order: Hello -> Hi there -> How are you?
       expect(markdown).toContain('### Felhasználó\nHello');
@@ -120,7 +121,8 @@ describe('Markdown Converter Unit Tests', () => {
         }
       };
 
-      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', new Set());
+      const markdown = result.markdown;
       expect(markdown).not.toContain('System instruction');
       expect(markdown).not.toContain('Tool output');
       expect(markdown).toContain('### Felhasználó\nUser question');
@@ -147,7 +149,7 @@ describe('Markdown Converter Unit Tests', () => {
           }
         }
       };
-      expect(convertToMarkdown(mock1, '2026-07-24 14:00')).toContain('model: "gpt-4o"');
+      expect(convertToMarkdown(mock1, '2026-07-24 14:00', '001', new Set()).markdown).toContain('model: "gpt-4o"');
 
       // 2. default_model_slug missing, fallback to assistant message metadata
       const mock2 = {
@@ -168,7 +170,7 @@ describe('Markdown Converter Unit Tests', () => {
           }
         }
       };
-      expect(convertToMarkdown(mock2, '2026-07-24 14:00')).toContain('model: "gpt-4"');
+      expect(convertToMarkdown(mock2, '2026-07-24 14:00', '001', new Set()).markdown).toContain('model: "gpt-4"');
 
       // 3. neither exists
       const mock3 = {
@@ -188,7 +190,7 @@ describe('Markdown Converter Unit Tests', () => {
           }
         }
       };
-      expect(convertToMarkdown(mock3, '2026-07-24 14:00')).toContain('model: "unknown"');
+      expect(convertToMarkdown(mock3, '2026-07-24 14:00', '001', new Set()).markdown).toContain('model: "unknown"');
     });
 
     it('TC-03-05: should replace unsupported multimodal content with placeholders', () => {
@@ -217,7 +219,8 @@ describe('Markdown Converter Unit Tests', () => {
         }
       };
 
-      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00');
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', new Set());
+      const markdown = result.markdown;
       expect(markdown).toContain('Here is my image: [Csatolmány: my_cat.png] and another: [Csatolmány: file-xyz]');
     });
 
@@ -240,8 +243,248 @@ describe('Markdown Converter Unit Tests', () => {
         }
       };
 
-      const markdown = convertToMarkdown(mockConversation, '2026-07-24 14:00', 'Project-A');
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', new Set(), 'Project-A');
+      const markdown = result.markdown;
       expect(markdown).toContain('conversation_id: "conv-proj-1"\nproject: "Project-A"\ncreated_at: ');
+    });
+
+    it('TC-05-01: Személyes chat egyetlen képpel', () => {
+      const mockConversation = {
+        id: 'conv-att-1',
+        title: 'Chat with image',
+        current_node: 'node-2',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: {
+                parts: [
+                  'Here is my cat image: ',
+                  {
+                    content_type: 'image_asset_pointer',
+                    asset_pointer: 'file_000000005cdc8246afedf2daa4e0c55c',
+                    size_bytes: 12345
+                  }
+                ]
+              },
+              metadata: {
+                attachments: [
+                  {
+                    id: 'file_000000005cdc8246afedf2daa4e0c55c',
+                    name: 'cat picture.jpg',
+                    mime_type: 'image/jpeg'
+                  }
+                ]
+              },
+              create_time: 1700000000
+            }
+          },
+          'node-2': {
+            id: 'node-2',
+            parent: 'node-1',
+            message: {
+              id: 'msg-2',
+              author: { role: 'assistant' },
+              content: { parts: ['Nice cat!'] },
+              create_time: 1700000001
+            }
+          }
+        }
+      };
+
+      const existingFilenames = new Set<string>();
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', existingFilenames);
+      
+      expect(result.markdown).toContain('Here is my cat image: ![cat picture.jpg](attachments/001-cat-picture.jpg)');
+      expect(result.markdown).toContain('Nice cat!');
+      expect(result.attachments).toEqual([
+        {
+          id: 'file_000000005cdc8246afedf2daa4e0c55c',
+          originalName: 'cat picture.jpg',
+          mimeType: 'image/jpeg'
+        }
+      ]);
+      expect(existingFilenames.has('001-cat-picture.jpg')).toBe(true);
+    });
+
+    it('TC-05-02: Projekt chat PDF dokumentummal', () => {
+      const mockConversation = {
+        id: 'conv-att-2',
+        title: 'Chat with PDF',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: {
+                parts: [
+                  'Check this report: ',
+                  {
+                    content_type: 'file_asset_pointer',
+                    asset_pointer: 'file_pdf_123',
+                    size_bytes: 98765
+                  }
+                ]
+              },
+              metadata: {
+                attachments: [
+                  {
+                    id: 'file_pdf_123',
+                    name: 'report.pdf',
+                    mime_type: 'application/pdf'
+                  }
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const existingFilenames = new Set<string>();
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '002', existingFilenames, 'Project-A');
+      
+      expect(result.markdown).toContain('Check this report: [report.pdf](attachments/002-report.pdf)');
+      expect(result.attachments).toEqual([
+        {
+          id: 'file_pdf_123',
+          originalName: 'report.pdf',
+          mimeType: 'application/pdf'
+        }
+      ]);
+      expect(existingFilenames.has('002-report.pdf')).toBe(true);
+    });
+
+    it('TC-05-03: Speciális karakterek és névütközés feloldása', () => {
+      const mockConversation = {
+        id: 'conv-att-3',
+        title: 'Chat with special characters',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: {
+                parts: [
+                  {
+                    content_type: 'image_asset_pointer',
+                    asset_pointer: 'file_000000005cdc8246afedf2daa4e0c55c',
+                  }
+                ]
+              },
+              metadata: {
+                attachments: [
+                  {
+                    id: 'file_000000005cdc8246afedf2daa4e0c55c',
+                    name: 'kép:2026/07?szép.png',
+                    mime_type: 'image/png'
+                  }
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      // Scenario A: First time, no collisions
+      const existingFilenames = new Set<string>();
+      const result1 = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', existingFilenames);
+      expect(result1.markdown).toContain('![kép:2026/07?szép.png](attachments/001-kep-2026-07-szep.png)');
+      expect(existingFilenames.has('001-kep-2026-07-szep.png')).toBe(true);
+
+      // Scenario B: Collision in existingFilenames, but same ID -> should reuse the name (caching)
+      const existingFilenames2 = new Set<string>(['001-kep-2026-07-szep.png']);
+      const result2 = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', existingFilenames2);
+      expect(result2.markdown).toContain('![kép:2026/07?szép.png](attachments/001-kep-2026-07-szep.png)');
+
+      // Scenario C: Collision in existingFilenames, but different ID -> should append last 6 chars of ID
+      const existingFilenames3 = new Set<string>(['001-kep-2026-07-szep.png']);
+      const mockConversationDiffId = {
+        id: 'conv-att-3-diff',
+        title: 'Chat with special characters diff ID',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: {
+                parts: [
+                  {
+                    content_type: 'image_asset_pointer',
+                    asset_pointer: 'file_different_id_here_ending_999999',
+                  }
+                ]
+              },
+              metadata: {
+                attachments: [
+                  {
+                    id: 'file_different_id_here_ending_999999',
+                    name: 'kép:2026/07?szép.png',
+                    mime_type: 'image/png'
+                  }
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+      const result3 = convertToMarkdown(mockConversationDiffId, '2026-07-24 14:00', '001', existingFilenames3);
+      // ending of 'file_different_id_here_ending_999999' is '999999'
+      expect(result3.markdown).toContain('![kép:2026/07?szép.png](attachments/001-kep-2026-07-szep-999999.png)');
+      expect(existingFilenames3.has('001-kep-2026-07-szep-999999.png')).toBe(true);
+    });
+
+    it('TC-05-04: Névtelen csatolmány fallback', () => {
+      const mockConversation = {
+        id: 'conv-att-4',
+        title: 'Unnamed attachment',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: {
+                parts: [
+                  {
+                    content_type: 'file_asset_pointer',
+                    asset_pointer: 'file_12345'
+                  }
+                ]
+              },
+              metadata: {
+                attachments: [
+                  {
+                    id: 'file_12345',
+                    mime_type: 'application/pdf'
+                  }
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const existingFilenames = new Set<string>();
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', existingFilenames);
+      expect(result.markdown).toContain('[attachment-file_12345.pdf](attachments/001-attachment-file_12345.pdf)');
     });
   });
 });
