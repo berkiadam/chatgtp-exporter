@@ -221,23 +221,44 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
     };
     page.on('response', oaiListener);
 
-    // Wait for images to be rendered in the DOM — exit early if a blob: img appears, max 10s
+    // Wait for the specific image to render based on its alt attribute, or fall back to any blob: img
     try {
-      await page.waitForSelector('img[src^="blob:"]', { timeout: 10000 });
+      if (data.file_name) {
+        const selector = `img[alt="${data.file_name}"], img[alt*="${data.file_name}"]`;
+        await page.waitForSelector(selector, { timeout: 10000 });
+      } else {
+        await page.waitForSelector('img[src^="blob:"]', { timeout: 10000 });
+      }
     } catch {
-      // No blob: images appeared within 10s — canvas extraction will return null
+      // No matching images appeared within 10s — canvas extraction will fall back to any loaded blob img
     }
 
     // Try canvas extraction from blob: img elements
-    const canvasResult = await page.evaluate(async () => {
-      const imgs = Array.from(document.querySelectorAll('img[src^="blob:"]')) as HTMLImageElement[];
-      const loaded = imgs.filter(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
-      if (!loaded.length) return null;
+    const canvasResult = await page.evaluate(async (targetFileName) => {
+      let target: HTMLImageElement | null = null;
 
-      // Prefer the largest image (most likely to be the uploaded attachment, not a small icon)
-      const target = loaded.reduce((prev, curr) =>
-        (curr.naturalWidth * curr.naturalHeight > prev.naturalWidth * prev.naturalHeight) ? curr : prev
-      );
+      if (targetFileName) {
+        // Try exact match first
+        target = document.querySelector(`img[alt="${targetFileName}"]`) as HTMLImageElement;
+        // Try partial match next
+        if (!target) {
+          const imgs = Array.from(document.querySelectorAll('img')) as HTMLImageElement[];
+          target = imgs.find(img => img.alt && img.alt.includes(targetFileName)) || null;
+        }
+      }
+
+      // Fallback: If no filename match found, query all blob: images and pick the largest one
+      if (!target || !target.complete || target.naturalWidth === 0) {
+        const imgs = Array.from(document.querySelectorAll('img[src^="blob:"]')) as HTMLImageElement[];
+        const loaded = imgs.filter(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
+        if (loaded.length > 0) {
+          target = loaded.reduce((prev, curr) =>
+            (curr.naturalWidth * curr.naturalHeight > prev.naturalWidth * prev.naturalHeight) ? curr : prev
+          );
+        }
+      }
+
+      if (!target) return null;
 
       const canvas = document.createElement('canvas');
       canvas.width = target.naturalWidth;
@@ -267,7 +288,7 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
           return null;
         }
       }
-    });
+    }, data.file_name || null);
 
     page.off('response', oaiListener);
 
