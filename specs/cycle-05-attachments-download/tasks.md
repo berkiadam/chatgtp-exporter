@@ -13,8 +13,8 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 ## 1. Markdown konverter bővítése
 
 - [x] T001 [RED]   Frissítsd a Markdown Converter tesztjeit az új `convertToMarkdown` interfészhez — `../../test/unit/markdown-converter.test.ts` — plan.md § `src/markdown-converter.ts`
-- [ ] T002 [GREEN] Módosítsd a `convertToMarkdown` függvényt az új paraméterekkel és visszatérési értékkel — `../../src/markdown-converter.ts` — plan.md § `src/markdown-converter.ts`
-- [ ] T003 [CHECK] Futtasd: `npx vitest run test/unit/markdown-converter.test.ts`
+- [x] T002 [GREEN] Módosítsd a `convertToMarkdown` függvényt az új paraméterekkel és visszatérési értékkel — `../../src/markdown-converter.ts` — plan.md § `src/markdown-converter.ts`
+- [x] T003 [CHECK] Futtasd: `npx vitest run test/unit/markdown-converter.test.ts`
 
 ## 2. Fájlkezelő bővítése
 

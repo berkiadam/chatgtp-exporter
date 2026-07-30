@@ -19,7 +19,52 @@ export function sanitizeFilename(title: string): string {
 /**
  * Converts ChatGPT conversation JSON into a formatted Markdown string containing active branch messages.
  */
-export function convertToMarkdown(conversationJson: any, localSaveTime: string, projectName?: string): string {
+const mimeToExt: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/svg+xml': '.svg',
+  'application/pdf': '.pdf',
+  'application/zip': '.zip',
+  'text/plain': '.txt',
+  'text/markdown': '.md',
+  'text/html': '.html',
+  'application/json': '.json',
+};
+
+function getExtensionFromMime(mimeType?: string): string {
+  if (!mimeType) return '.bin';
+  const known = mimeToExt[mimeType.toLowerCase()];
+  if (known) return known;
+  const parts = mimeType.split('/');
+  if (parts.length === 2 && parts[1]) {
+    return `.${parts[1].split(';')[0].split('+')[0]}`;
+  }
+  return '.bin';
+}
+
+function sanitizeAttachmentFilename(name: string): string {
+  if (!name) return 'untitled';
+  let normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let sanitized = normalized.replace(/[\\/:*?"<>|!]/g, '-');
+  sanitized = sanitized.replace(/[\s-]+/g, '-');
+  sanitized = sanitized.replace(/^[-]+|[-]+$/g, '');
+  return sanitized || 'untitled';
+}
+
+const globalFilenameToIdMap = new Map<string, string>();
+
+/**
+ * Converts ChatGPT conversation JSON into a formatted Markdown string containing active branch messages.
+ */
+export function convertToMarkdown(
+  conversationJson: any,
+  localSaveTime: string,
+  chatNumber: string,
+  existingFilenames: Set<string>,
+  projectName?: string
+): { markdown: string; attachments: Array<{ id: string; originalName: string; mimeType: string }> } {
   const mapping = conversationJson.mapping || {};
   const current_node = conversationJson.current_node;
   
@@ -84,6 +129,9 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string, 
   md += `> **Mentés időpontja:** ${localSaveTime}\n\n`;
   md += '---\n\n';
   
+  const attachmentsList: Array<{ id: string; originalName: string; mimeType: string }> = [];
+  const attachmentIdToFilename = new Map<string, string>();
+
   // Format the message chain
   const formattedMessages = chatNodes.map(node => {
     const role = node.message.author.role;
@@ -94,6 +142,74 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string, 
       if (typeof part === 'string') {
         return part;
       } else if (part && typeof part === 'object') {
+        // Check if it's an attachment pointer
+        let assetId: string | undefined;
+        if (part.content_type === 'image_asset_pointer' || part.content_type === 'file_asset_pointer') {
+          assetId = part.asset_pointer;
+        } else if (part.asset_pointer || part.id) {
+          assetId = part.asset_pointer || part.id;
+        }
+
+        const message = node.message;
+        const attachmentMeta = assetId ? message.metadata?.attachments?.find((att: any) => att.id === assetId) : undefined;
+
+        if (assetId && attachmentMeta) {
+          let name = attachmentMeta?.name || part.name || '';
+          let mimeType = attachmentMeta?.mime_type || part.mime_type || '';
+          if (!mimeType) {
+            if (part.content_type === 'image_asset_pointer') {
+              mimeType = 'image/png';
+            } else {
+              mimeType = 'application/octet-stream';
+            }
+          }
+
+          const isImage = mimeType.startsWith('image/') || part.content_type === 'image_asset_pointer';
+
+          let originalName = name;
+          let sanitizedName = '';
+          if (!originalName) {
+            const ext = getExtensionFromMime(mimeType);
+            sanitizedName = `attachment-${assetId}${ext}`;
+            originalName = sanitizedName;
+          } else {
+            sanitizedName = sanitizeAttachmentFilename(originalName);
+          }
+
+          let finalFilename = '';
+          if (attachmentIdToFilename.has(assetId)) {
+            finalFilename = attachmentIdToFilename.get(assetId)!;
+          } else {
+            let candidateName = `${chatNumber}-${sanitizedName}`;
+            if (existingFilenames.has(candidateName) && globalFilenameToIdMap.has(candidateName) && globalFilenameToIdMap.get(candidateName) !== assetId) {
+              const suffix = assetId.slice(-6);
+              const extIndex = sanitizedName.lastIndexOf('.');
+              let nameWithoutExt = extIndex !== -1 ? sanitizedName.slice(0, extIndex) : sanitizedName;
+              let ext = extIndex !== -1 ? sanitizedName.slice(extIndex) : '';
+              candidateName = `${chatNumber}-${nameWithoutExt}-${suffix}${ext}`;
+            }
+            finalFilename = candidateName;
+            existingFilenames.add(finalFilename);
+            attachmentIdToFilename.set(assetId, finalFilename);
+            globalFilenameToIdMap.set(finalFilename, assetId);
+          }
+
+          if (!attachmentsList.some(att => att.id === assetId)) {
+            attachmentsList.push({
+              id: assetId,
+              originalName: name || originalName,
+              mimeType: mimeType
+            });
+          }
+
+          const relativePath = `attachments/${finalFilename}`;
+          if (isImage) {
+            return `![${originalName}](${relativePath})`;
+          } else {
+            return `[${originalName}](${relativePath})`;
+          }
+        }
+
         // Fallback for non-text attachments (images/files)
         const nameOrId = part.name || part.id || part.asset_pointer || 'unknown';
         return `[Csatolmány: ${nameOrId}]`;
@@ -112,6 +228,9 @@ export function convertToMarkdown(conversationJson: any, localSaveTime: string, 
   
   const rawMd = formattedMessages.join('\n\n') + '\n';
   
-  return md + rawMd;
+  return {
+    markdown: md + rawMd,
+    attachments: attachmentsList
+  };
 }
 
