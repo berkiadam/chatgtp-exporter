@@ -38,9 +38,9 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 > A valós session E2E teszt futtatásához egy érvényes `auth_state.json` állománynak kell szerepelnie a projekt gyökérkönyvtárában.
 
-- [ ] T013 [RED]   Hozd létre a szimulált E2E tesztet a csatolmányos chatek exportálására és cache/skip működésére — `../../test/e2e/attachments-export.test.ts`
-- [ ] T014 [GREEN] Futtasd a szimulált E2E tesztet és hibakeresést, amíg le nem fut sikeresen — `../../test/e2e/attachments-export.test.ts`
-- [ ] T015         Hozd létre és tedd futtathatóvá a szimulált E2E tesztet futtató shell scriptet — `../../test/e2e/cycle-05-attachments-export.sh`
+- [x] T013 [RED]   Hozd létre a szimulált E2E tesztet a csatolmányos chatek exportálására és cache/skip működésére — `../../test/e2e/attachments-export.test.ts`
+- [x] T014 [GREEN] Futtasd a szimulált E2E tesztet és hibakeresést, amíg le nem fut sikeresen — `../../test/e2e/attachments-export.test.ts`
+- [x] T015         Hozd létre és tedd futtathatóvá a szimulált E2E tesztet futtató shell scriptet — `../../test/e2e/cycle-05-attachments-export.sh`
 - [ ] T016 [RED]   Hozd létre a valós munkamenetet ellenőrző E2E tesztet — `../../test/e2e/real-session.test.ts`
 - [ ] T017 [GREEN] Futtasd és hibakeresd a valós munkamenetet ellenőrző E2E tesztet — `../../test/e2e/real-session.test.ts`
 - [ ] T018         Hozd létre és tedd futtathatóvá a valós munkamenetet futtató shell scriptet — `../../test/e2e/cycle-05-real-session.sh`
