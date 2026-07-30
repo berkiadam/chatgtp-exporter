@@ -149,4 +149,61 @@ export async function fetchProjectConversationsPage(page: Page, gizmoId: string,
   }, { gId: gizmoId, cursorVal: cursor, wsId: workspaceId, token: accessToken, acctId: accountId });
 }
 
+/**
+ * Fetches the attachment download URL and metadata from the ChatGPT internal API using the browser page context.
+ */
+export async function fetchAttachmentDownloadUrl(
+  page: Page,
+  fileId: string,
+  workspaceId?: string
+): Promise<{ download_url: string; file_name?: string; mime_type?: string }> {
+  const { accessToken, accountId } = await getSession(page);
+  return await page.evaluate(async ({ id, wsId, token, acctId }) => {
+    const headers: Record<string, string> = { 'Accept': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const targetAccountId = wsId || acctId;
+    if (targetAccountId) headers['ChatGPT-Account-ID'] = targetAccountId;
+
+    const url = `/backend-api/files/download/${id}`;
+    const response = await fetch(url, { headers });
+    if (response.status !== 200) {
+      const statusMap: Record<number, string> = {
+        400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
+        404: 'Not Found', 500: 'Internal Server Error'
+      };
+      const statusText = statusMap[response.status] || response.statusText || '';
+      const suffix = statusText ? ` ${statusText}` : '';
+      throw new Error(`ChatGPT API error: ${response.status}${suffix}`);
+    }
+    return await response.json();
+  }, { id: fileId, wsId: workspaceId, token: accessToken, acctId: accountId });
+}
+
+/**
+ * Downloads a binary file in the browser context and returns it encoded as a base64 string.
+ */
+export async function downloadAttachmentAsBase64(page: Page, downloadUrl: string): Promise<string> {
+  return await page.evaluate(async (url) => {
+    const response = await fetch(url);
+    if (response.status !== 200) {
+      throw new Error(`Failed to download file from url: ${response.status} ${response.statusText}`);
+    }
+    const blob = await response.blob();
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64data = reader.result as string;
+        const commaIndex = base64data.indexOf(',');
+        if (commaIndex !== -1) {
+          resolve(base64data.slice(commaIndex + 1));
+        } else {
+          resolve(base64data);
+        }
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }, downloadUrl);
+}
+
 

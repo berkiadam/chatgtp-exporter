@@ -25,8 +25,8 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 ## 3. API kliens bővítése
 
 - [x] T007 [RED]   Írj teszteket a csatolmány URL-lekérésére és base64 letöltésére — `../../test/integration/api-client.test.ts`
-- [ ] T008 [GREEN] Implementáld a `fetchAttachmentDownloadUrl` és `downloadAttachmentAsBase64` függvényeket — `../../src/api-client.ts`
-- [ ] T009 [CHECK] Futtasd: `npx vitest run test/integration/api-client.test.ts`
+- [x] T008 [GREEN] Implementáld a `fetchAttachmentDownloadUrl` és `downloadAttachmentAsBase64` függvényeket — `../../src/api-client.ts`
+- [x] T009 [CHECK] Futtasd: `npx vitest run test/integration/api-client.test.ts`
 
 ## 4. Backup orchestrator letöltési sorral és rate-limittel
 
