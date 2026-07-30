@@ -18,7 +18,7 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## 2. Fájlkezelő bővítése
 
-- [ ] T004 [RED]   Írj unit tesztet a csatolmány-sanitizálásra, létezésellenőrzésre és mentési segédfüggvényekre — `../../test/unit/file-manager.test.ts`
+- [x] T004 [RED]   Írj unit tesztet a csatolmány-sanitizálásra, létezésellenőrzésre és mentési segédfüggvényekre — `../../test/unit/file-manager.test.ts`
 - [ ] T005 [GREEN] Implementáld a `saveAttachmentBinary`, `checkFileExists`, `getAttachmentPath` és `sanitizeAttachmentFilename` függvényeket — `../../src/file-manager.ts`
 - [ ] T006 [CHECK] Futtasd: `npx vitest run test/unit/file-manager.test.ts`
 
