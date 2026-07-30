@@ -190,6 +190,14 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       response = await fetchProjectsPage(page, projectsCursor);
     } catch (err: any) {
       if (
+        err.message.includes('422') ||
+        err.message.includes('404') ||
+        err.message.includes('400')
+      ) {
+        console.log(`\nA projektek lekérdezése nem támogatott ezen a fiókon (${err.message}). Feltételezzük, hogy egyéni (Personal) fiókról van szó. Projekt-export kihagyva.`);
+        return savedProjectChatIds;
+      }
+      if (
         err.message.includes('401') ||
         err.message.includes('403') ||
         err.message.includes('Unauthorized') ||
