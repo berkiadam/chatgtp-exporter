@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { chromium, Browser, BrowserContext, Page } from 'playwright';
-import { fetchConversation, saveConversationJson, fetchProjectsPage, fetchProjectConversationsPage } from '../../src/api-client.js';
+import {
+  fetchConversation,
+  saveConversationJson,
+  fetchProjectsPage,
+  fetchProjectConversationsPage,
+  fetchAttachmentDownloadUrl,
+  downloadAttachmentAsBase64
+} from '../../src/api-client.js';
 import { launchAuthenticatedBrowser } from '../../src/auth.js';
 import * as fs from 'fs';
 
@@ -161,5 +168,40 @@ describe('API Client Integration Tests', () => {
     const result = await fetchProjectConversationsPage(page, gizmoId, undefined, 'test-workspace-2');
     expect(result).toEqual(mockResponse);
     await page.unroute(routeRegex);
+  });
+
+  it('TC-05-06: fetchAttachmentDownloadUrl - successful fetch', async () => {
+    const fileId = 'file-id-abc';
+    const mockResponse = { download_url: 'https://example.com/download/file-abc', file_name: 'test.png', mime_type: 'image/png' };
+    
+    await page.route(`https://chatgpt.com/backend-api/files/download/${fileId}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockResponse)
+      });
+    });
+
+    const result = await fetchAttachmentDownloadUrl(page, fileId);
+    expect(result).toEqual(mockResponse);
+    await page.unroute(`https://chatgpt.com/backend-api/files/download/${fileId}`);
+  });
+
+  it('TC-05-07: downloadAttachmentAsBase64 - successful download', async () => {
+    const downloadUrl = 'https://example.com/download/file-abc';
+    const rawContent = 'hello world';
+    const expectedBase64 = Buffer.from(rawContent).toString('base64');
+
+    await page.route(downloadUrl, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/octet-stream',
+        body: Buffer.from(rawContent)
+      });
+    });
+
+    const result = await downloadAttachmentAsBase64(page, downloadUrl);
+    expect(result).toBe(expectedBase64);
+    await page.unroute(downloadUrl);
   });
 });
