@@ -361,4 +361,131 @@ describe('Backup Coordinator Integration Tests', () => {
     expect(savedFiles.length).toBe(1);
     expect(savedFiles[0]).toBe('001-personal-chat.md');
   });
+
+  it('TC-05-08: should download attachments, handle caching, and retry on failure', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: null,
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    // Mock conversations list with a chat containing an attachment
+    await page.route(/.*backend-api\/conversations\?offset=0.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [{ id: 'chat-att', title: 'Attachment Chat', create_time: 1700000000 }],
+          total: 1,
+          limit: 28,
+          offset: 0
+        })
+      });
+    });
+
+    // Mock individual chat details containing attachment part and metadata
+    const mockChatData = {
+      id: 'chat-att',
+      title: 'Attachment Chat',
+      current_node: 'node-1',
+      default_model_slug: 'gpt-4o',
+      create_time: 1700000000,
+      mapping: {
+        'node-1': {
+          id: 'node-1',
+          parent: null,
+          message: {
+            id: 'msg-1',
+            author: { role: 'user' },
+            content: {
+              parts: [
+                'Here is the doc: ',
+                {
+                  content_type: 'file_asset_pointer',
+                  asset_pointer: 'file-xyz'
+                }
+              ]
+            },
+            metadata: {
+              attachments: [
+                {
+                  id: 'file-xyz',
+                  name: 'test-file.txt',
+                  mime_type: 'text/plain'
+                }
+              ]
+            },
+            create_time: 1700000000
+          }
+        }
+      }
+    };
+
+    await page.route(/.*backend-api\/conversation\/chat-att$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockChatData)
+      });
+    });
+
+    // Mock files/download API to fail twice, then succeed
+    let filesDownloadHitCount = 0;
+    await page.route(/.*backend-api\/files\/download\/file-xyz/, async (route) => {
+      filesDownloadHitCount++;
+      if (filesDownloadHitCount < 3) {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Internal server error' })
+        });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            download_url: 'https://example.com/download/file-xyz',
+            file_name: 'test-file.txt',
+            mime_type: 'text/plain'
+          })
+        });
+      }
+    });
+
+    // Mock file download S3 URL
+    let downloadUrlHitCount = 0;
+    await page.route('https://example.com/download/file-xyz', async (route) => {
+      downloadUrlHitCount++;
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/plain',
+        body: Buffer.from('attachment content base64 format')
+      });
+    });
+
+    // Run first export
+    const summary1 = await exportPersonalChats(config, page);
+    expect(summary1).toEqual({ listed: 1, saved: 1, failed: 0 });
+
+    // Verify file exists and has correct contents
+    const attachmentPath = path.join(tempBackupDir, 'chats', 'attachments', '001-test-file.txt');
+    expect(fs.existsSync(attachmentPath)).toBe(true);
+    expect(fs.readFileSync(attachmentPath, 'utf8')).toBe('attachment content base64 format');
+
+    // Verify retry behavior (hit count should be 3)
+    expect(filesDownloadHitCount).toBe(3);
+    expect(downloadUrlHitCount).toBe(1);
+
+    // Run second export (caching check)
+    // First, since exportPersonalChats rotates the markdown files in the backupDir chats root,
+    // it will move the markdown file to backup/ folder, but leaves chats/attachments folder intact!
+    // So the attachment file 001-test-file.txt will still exist in chats/attachments/.
+    // Let's run the export again.
+    const summary2 = await exportPersonalChats(config, page);
+    expect(summary2).toEqual({ listed: 1, saved: 1, failed: 0 });
+
+    // Caching check: download URL hit count should still be 1 (skipped second download!)
+    expect(downloadUrlHitCount).toBe(1);
+  });
 });
