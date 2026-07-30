@@ -135,7 +135,7 @@ export async function fetchProjectConversationsPage(page: Page, gizmoId: string,
     const targetAccountId = wsId || acctId;
     if (targetAccountId) headers['ChatGPT-Account-ID'] = targetAccountId;
 
-    let url = `/backend-api/gizmos/${encodeURIComponent(gId)}/conversations?limit=100&owned_only=true`;
+    let url = `/backend-api/gizmos/${encodeURIComponent(gId)}/conversations?limit=50&owned_only=true`;
     if (cursorVal) url += `&cursor=${encodeURIComponent(cursorVal)}`;
 
     const response = await fetch(url, { headers });
