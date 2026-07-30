@@ -221,33 +221,45 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
     };
     page.on('response', oaiListener);
 
-    // Wait for the specific image to render based on its alt attribute, or fall back to any blob: img
-    try {
-      if (data.file_name) {
+    // Wait for the selector and scroll it into view to trigger lazy loading
+    if (data.file_name) {
+      try {
         const selector = `img[alt="${data.file_name}"], img[alt*="${data.file_name}"]`;
-        await page.waitForSelector(selector, { timeout: 10000 });
-      } else {
+        const imgHandle = await page.waitForSelector(selector, { timeout: 10000 });
+        if (imgHandle) {
+          await imgHandle.scrollIntoViewIfNeeded();
+        }
+      } catch {}
+    } else {
+      try {
         await page.waitForSelector('img[src^="blob:"]', { timeout: 10000 });
-      }
-    } catch {
-      // No matching images appeared within 10s — canvas extraction will fall back to any loaded blob img
+      } catch {}
     }
 
     // Try canvas extraction from blob: img elements
     const canvasResult = await page.evaluate(async (targetFileName) => {
-      let target: HTMLImageElement | null = null;
-
-      if (targetFileName) {
-        // Try exact match first
-        target = document.querySelector(`img[alt="${targetFileName}"]`) as HTMLImageElement;
-        // Try partial match next
-        if (!target) {
+      const findTarget = (): HTMLImageElement | null => {
+        if (targetFileName) {
+          // Try exact match first
+          let t = document.querySelector(`img[alt="${targetFileName}"]`) as HTMLImageElement;
+          if (t) return t;
+          // Try partial match next
           const imgs = Array.from(document.querySelectorAll('img')) as HTMLImageElement[];
-          target = imgs.find(img => img.alt && img.alt.includes(targetFileName)) || null;
+          t = imgs.find(img => img.alt && img.alt.includes(targetFileName)) || null!;
+          if (t) return t;
         }
+        return null;
+      };
+
+      // Poll until the target image is fully loaded (up to 10 seconds)
+      const startTime = Date.now();
+      let target = findTarget();
+      while (target && (!target.complete || target.naturalWidth === 0) && (Date.now() - startTime < 10000)) {
+        await new Promise(r => setTimeout(r, 100));
+        target = findTarget();
       }
 
-      // Fallback: If no filename match found, query all blob: images and pick the largest one
+      // Fallback: If no filename match found or it failed to load, query all blob: images and pick the largest completed one
       if (!target || !target.complete || target.naturalWidth === 0) {
         const imgs = Array.from(document.querySelectorAll('img[src^="blob:"]')) as HTMLImageElement[];
         const loaded = imgs.filter(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
@@ -258,7 +270,7 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
         }
       }
 
-      if (!target) return null;
+      if (!target || !target.complete || target.naturalWidth === 0) return null;
 
       const canvas = document.createElement('canvas');
       canvas.width = target.naturalWidth;
