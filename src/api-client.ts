@@ -167,12 +167,14 @@ export async function fetchAttachmentDownloadUrl(
     const targetAccountId = wsId || acctId;
     if (targetAccountId) headers['ChatGPT-Account-ID'] = targetAccountId;
 
-    // Try library endpoint first
+    // Check /simple to detect project knowledge-base files (is_library_file: true).
+    // Regular conversation uploads in a project also have gizmo_id but is_library_file is false,
+    // and they work fine via the /files/download/ endpoint below.
     try {
       const libRes = await fetch(`/backend-api/files/${id}/simple`, { headers });
       if (libRes.ok) {
         const libData = await libRes.json();
-        if (libData.gizmo_id) {
+        if (libData.is_library_file === true) {
           return {
             is_library_file: true,
             gizmo_id: libData.gizmo_id,
@@ -219,8 +221,12 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
     };
     page.on('response', oaiListener);
 
-    // Wait for images to be rendered in the DOM
-    await page.waitForTimeout(10000);
+    // Wait for images to be rendered in the DOM — exit early if a blob: img appears, max 10s
+    try {
+      await page.waitForSelector('img[src^="blob:"]', { timeout: 10000 });
+    } catch {
+      // No blob: images appeared within 10s — canvas extraction will return null
+    }
 
     // Try canvas extraction from blob: img elements
     const canvasResult = await page.evaluate(async () => {

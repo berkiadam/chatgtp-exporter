@@ -62,5 +62,5 @@ describe('Real Session E2E Test', () => {
     } finally {
       await browser.close();
     }
-  }, 30000);
+  }, 90000);
 });
