@@ -29,7 +29,7 @@
 
 ---
 
-## Cycle 02 — API kliens és egyedi csevegés lekérdezése
+## Cycle 02 — API kliens és egyedi csevegés lekérdezése ✅ (kész)
 
 **Viselkedés:** A script a betöltött munkamenet segítségével képes a háttérben közvetlenül lekérdezni egy adott csevegés részletes adatait a ChatGPT belső backend-api végpontjáról (`/backend-api/conversation/<id>`), és a visszakapott nyers JSON választ elmenti a lemezre.
 
@@ -61,7 +61,7 @@
 
 ---
 
-## Cycle 04 — Projektek és projekt-specifikus chatek mentése
+## Cycle 04 — Projektek és projekt-specifikus chatek mentése ✅ (kész)
 
 **Viselkedés:** A script lekéri a ChatGPT Team projektek listáját és a hozzájuk tartozó csevegéseket. Minden projektnek saját alkönyvtárat hoz létre a `projects/<projekt-név>/` mappában, és oda menti a hozzá tartozó chateket. A projektekhez tartozó chateket nem menti a globális `chats/` mappába (deduplikáció).
 
