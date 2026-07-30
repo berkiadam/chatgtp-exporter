@@ -102,6 +102,15 @@ describe('Personal Chat Export E2E Tests', () => {
         });
       });
 
+      // Intercept projects listing API (gizmos/snorlax) to return empty items for regression safety
+      await page.route(/.*backend-api\/gizmos\/snorlax\/sidebar.*/, async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [], cursor: null })
+        });
+      });
+
       // Intercept conversations listing API
       await page.route(/.*backend-api\/conversations.*/, async (route) => {
         await route.fulfill({

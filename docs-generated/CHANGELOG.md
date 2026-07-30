@@ -1,7 +1,31 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-03-ig | **Utolsó frissítés:** cycle-03
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-04-ig | **Utolsó frissítés:** cycle-04 (2026-07-28)
 
 
 # CHANGELOG — ChatGPT Exporter
+
+---
+
+## [cycle-04] — Workspace projektek és projekt csevegések exportálása (2026-07-28)
+
+### Új funkciók
+
+- **Projekt-export** (`src/backup.ts` — `exportProjects`):
+  Workspace/Team projektek listázása és projekt-specifikus csevegések exportálása a személyes csevegések előtt. A mentett projekt-chat ID-k kizárásra kerülnek a személyes chat exportból (duplikáció elkerülése).
+- **Projekt API végpontok** (`src/api-client.ts` — `fetchProjectsPage`, `fetchProjectConversationsPage`):
+  A `/backend-api/gizmos/snorlax/sidebar` végpont lekérdezi az összes workspace projektet (lapozással, `owned_only=true`, `limit=100`, a 09-review Must Fix javítás után a spec.md-nek megfelelően). A `/backend-api/gizmos/<id>/conversations` végpont lekérdezi egy adott projekt csevegéseit (`owned_only=true`, `limit=100`).
+- **Projekt fájlkezelés** (`src/file-manager.ts` — `backupExistingProjects`, `saveProjectMarkdownChat`):
+  A projekt csevegések a `projects/<projektmappa>/` mappába kerülnek, sorszámozva. Névütközés esetén `<név>-<id>` formátum.
+- **Session token caching** (`src/api-client.ts` — `getSession`):
+  A `/api/auth/session` végpont eredménye Node.js oldali `WeakMap`-ban cachelve — lapnkénti egyszeri lekérdezés az összes API függvénynél.
+- **Rate-limit throttling** (`src/backup.ts` — `getRandomDelayMs`, `delayWithCountdown`):
+  Véletlenszerű 20/25/30/35 másodperces várakozás minden API hívás között, projektek között és lapozások között is. Visszaszámlálás a konzolon.
+- **Exponenciális backoff** (`src/backup.ts` — `fetchConversationWithRetry`):
+  429 Too Many Requests esetén exponenciálisan növekvő várakozás (30s → 300s, max 5 kísérlet). Globális session-szintű backoff állapot (`globalBackoffDelayMs`).
+
+### Tesztek
+
+- Integrációs tesztek a projekt API végpontokra (`test/integration/api-client.test.ts` — `fetchProjectsPage`, `fetchProjectConversationsPage`).
+- E2E teszt a teljes projekt-export folyamatra szimulált API-val (`test/e2e/project-chat-export.test.ts`).
 
 ---
 

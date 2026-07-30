@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { backupExistingChats, saveMarkdownChat } from '../../src/file-manager.js';
+import { backupExistingChats, saveMarkdownChat, backupExistingProjects, saveProjectMarkdownChat } from '../../src/file-manager.js';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -58,5 +58,52 @@ describe('File Manager Unit Tests', () => {
     expect(fs.existsSync(path.join(timestampDir, '001-old-chat.md'))).toBe(true);
     expect(fs.existsSync(path.join(timestampDir, '002-other-chat.md'))).toBe(true);
     expect(fs.readFileSync(path.join(timestampDir, '001-old-chat.md'), 'utf8')).toBe('old content 1');
+  });
+
+  describe('backupExistingProjects & saveProjectMarkdownChat', () => {
+    it('TC-04-01: should not create backup folder when projects directory is empty or does not exist', async () => {
+      await backupExistingProjects(tempBackupDir);
+      const projectsDir = path.join(tempBackupDir, 'projects');
+      expect(fs.existsSync(projectsDir)).toBe(false);
+    });
+
+    it('TC-04-02: should backup existing project folders/files to projects/backup/<timestamp> but skip backup folder itself', async () => {
+      const projectsDir = path.join(tempBackupDir, 'projects');
+      const projectADir = path.join(projectsDir, 'project-a');
+      const backupDir = path.join(projectsDir, 'backup');
+      
+      fs.mkdirSync(projectADir, { recursive: true });
+      fs.mkdirSync(backupDir, { recursive: true });
+
+      // Create some project files
+      const file1 = path.join(projectADir, '001-chat.md');
+      const file2 = path.join(projectsDir, 'root-file.md');
+      fs.writeFileSync(file1, 'chat A content');
+      fs.writeFileSync(file2, 'root file content');
+
+      // Run backup
+      await backupExistingProjects(tempBackupDir);
+
+      // Original folders/files should be moved (not exist in original places)
+      expect(fs.existsSync(projectADir)).toBe(false);
+      expect(fs.existsSync(file2)).toBe(false);
+
+      // Verify backup folder exists
+      const backupContents = fs.readdirSync(backupDir);
+      expect(backupContents.length).toBe(1); // One timestamp folder
+      const timestampDir = path.join(backupDir, backupContents[0]);
+
+      expect(fs.existsSync(path.join(timestampDir, 'project-a', '001-chat.md'))).toBe(true);
+      expect(fs.existsSync(path.join(timestampDir, 'root-file.md'))).toBe(true);
+      expect(fs.readFileSync(path.join(timestampDir, 'root-file.md'), 'utf8')).toBe('root file content');
+    });
+
+    it('TC-04-06: should save project chat under project folder with correct filename and index', async () => {
+      const savedPath = await saveProjectMarkdownChat(tempBackupDir, 'Project A', 1, 'Pro Chat', 'Content of project chat');
+      
+      expect(savedPath).toContain(path.normalize('projects/Project A/001-pro-chat.md'));
+      expect(fs.existsSync(savedPath)).toBe(true);
+      expect(fs.readFileSync(savedPath, 'utf8')).toBe('Content of project chat');
+    });
   });
 });

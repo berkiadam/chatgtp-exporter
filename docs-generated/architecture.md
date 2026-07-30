@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-03-ig | **Utolsó frissítés:** cycle-03
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-04-ig | **Utolsó frissítés:** cycle-04 (2026-07-28)
 
 # Architektúra — ChatGPT Exporter
 
@@ -19,16 +19,16 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 |---|---|---|
 | **CLI belépési pont** | `src/index.ts` | Konfiguráció betöltése, a mentési folyamat indítása, re-auth loop és statisztika kiírása |
 | **Auth modul** | `src/auth.ts` | Munkamenet-érvényesítés, interaktív bejelentkezés, session mentés, auth böngésző indítás |
-| **API Kliens** | `src/api-client.ts` | A ChatGPT belső API végpontok (conversations page, conversation details) elérése |
+| **API Kliens** | `src/api-client.ts` | A ChatGPT belső API végpontok elérése (conversations page, conversation details, projects page, project conversations page); session token Node.js oldali cachelve |
 | **Markdown Konverter** | `src/markdown-converter.ts` | JSON csevegések Markdown formátumba fordítása és címsanitáció |
-| **Fájlkezelő** | `src/file-manager.ts` | Biztonsági mentések időbélyeges rotálása, fájlmentés sorszámozással |
-| **Mentési Koordinátor** | `src/backup.ts` | Lapozás, várakozási idő (throttling), hibakezelés és mentési orkesztráció |
+| **Fájlkezelő** | `src/file-manager.ts` | Biztonsági mentések időbélyeges rotálása, fájlmentés sorszámozással (személyes és projekt csevegések) |
+| **Mentési Koordinátor** | `src/backup.ts` | Projekt-export és személyes chat export orkesztrációja; rate-limit throttling (20–35s véletlenszerű), exponenciális backoff retry, session caching, duplikáció-szűrés |
 | **Konfiguráció** | `config.json` | Futási paraméterek (backupDir, maxChats, headless, authStatePath) |
 | **Munkamenet-állapot** | `auth_state.json` | Playwright storageState (sütik + local storage) — gitignore-ban |
 
 ### `src/index.ts`
 - `loadConfig(configPath?)`: `config.json` betöltése, hiányzó fájl esetén alapértelmezett értékek visszaadása; érvénytelen JSON esetén kivétel dobása.
-- `main()`: Konfiguráció betöltése, `handleAuthentication()` és `exportPersonalChats()` koordinációja, re-auth loop menedzselése.
+- `main()`: Konfiguráció betöltése, `handleAuthentication()` koordinációja; `exportProjects()` futtatása (workspace/Team fióknál), majd `exportPersonalChats()` futtatása a projekt-chateket kizárva; re-auth loop menedzselése.
 - VITEST környezetben a `main()` nem fut le automatikusan (`process.env.VITEST` check).
 
 ### `src/auth.ts`
@@ -38,9 +38,12 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 - `launchAuthenticatedBrowser(config)`: Hitelesített Playwright kontextus indítása a meglévő állapottal a későbbi API hívásokhoz.
 
 ### `src/api-client.ts`
-- `fetchConversation(page, conversationId, workspaceId?)`: Böngésző kontextusában hívja meg a `/backend-api/conversation/<id>` végpontot.
+- `fetchConversation(page, conversationId, workspaceId?)`: Böngésző kontextusában hívja meg a `/backend-api/conversation/<id>` végpontot. Session token cachelve (Node.js WeakMap).
 - `saveConversationJson(backupDir, conversationId, data)`: A nyers adatokat kimenti a `chats/workdir/` könyvtárba.
-- `fetchConversationsPage(page, offset, limit)`: Lekéri a beszélgetések listájának egy lapját a `/backend-api/conversations` végpontról.
+- `fetchConversationsPage(page, offset, limit)`: Lekéri a személyes beszélgetések listájának egy lapját a `/backend-api/conversations` végpontról.
+- `fetchProjectsPage(page, cursor?, workspaceId?)`: Lekéri a workspace projektek listájának egy lapját a `/backend-api/gizmos/snorlax/sidebar` végpontról (limit: 100, owned_only: true).
+- `fetchProjectConversationsPage(page, gizmoId, cursor?, workspaceId?)`: Lekéri egy projekt csevegéseinek listájának egy lapját a `/backend-api/gizmos/<id>/conversations` végpontról.
+- **Session caching:** minden API függvény a `getSession(page)` helperen keresztül szerzi be a token+accountId párt — Node.js oldali `WeakMap`-ban cachelve, lapnkénti egyszeri lekérdezéssel.
 
 ### `src/markdown-converter.ts`
 - `convertToMarkdown(conversationJson, localSaveTime)`: Kinyeri az aktív ágat a gráfból, kiszűri a user/assistant szerepköröket, lefordítja a tartalmat Markdown-ra (frontmatter, csatolmány-helyőrzők).
@@ -48,10 +51,16 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 
 ### `src/file-manager.ts`
 - `backupExistingChats(backupDir)`: A chats/ mappában lévő meglévő `.md` fájlokat elmenti a `chats/backup/<timestamp>/` mappába.
-- `saveMarkdownChat(backupDir, index, title, content)`: Sorszámozott, sanitizált és ékezetmentesített nevű Markdown fájlként menti a csevegést.
+- `saveMarkdownChat(backupDir, index, title, content)`: Sorszámozott, sanitizált és ékezetmentesített nevű Markdown fájlként menti a személyes csevegést.
+- `backupExistingProjects(backupDir)`: A projects/ mappában lévő meglévő tartalmakat rotálja a `projects/backup/<timestamp>/` mappába.
+- `saveProjectMarkdownChat(backupDir, projectFolder, index, title, content)`: Projekt-specifikus csevegést ment a `projects/<projektmappa>/` alá.
 
 ### `src/backup.ts`
-- `exportPersonalChats(config, page)`: Koordinálja a mentési futást: rotálás, csevegéslista letöltése lapozással, throttle késleltetés (1s), konverzió és mentés, egyedi hibák kezelése, re-auth trigger.
+- `exportProjects(config, page)`: Workspace/Team projektek exportálása — projektek listázása, csevegéslista lekérése projektenként, letöltés és mentés throttlinggal. Visszaadja a mentett projekt-chat ID-k halmazát a duplikáció-szűréshez.
+- `exportPersonalChats(config, page, excludeIds?)`: Koordinálja a személyes mentési futást; a projekt-chat ID-kat kizárja. Throttle várakozás: véletlenszerű 20/25/30/35s.
+- `fetchConversationWithRetry(page, id, workspaceId?, retries?)`: Exponenciális backoff retry 429 esetén (kezdeti 30s, max 300s, 5 kísérlet); globális backoff állapot (`globalBackoffDelayMs`) session-szintű követéssel.
+- `getRandomDelayMs()`: Véletlenszerű választás [20, 25, 30, 35] másodpercből.
+- `delayWithCountdown(ms, prefix)`: Visszaszámlálást jelenít meg a konzolon (`Next call: Xs...`).
 
 ---
 
@@ -117,7 +126,7 @@ npm test
 
 ---
 
-## Adatfolyam (cycle-03)
+## Adatfolyam (cycle-04)
 
 ```mermaid
 sequenceDiagram
@@ -136,30 +145,43 @@ sequenceDiagram
     Auth->>FS: auth_state.json létezik?
     alt Érvényes session
         Auth->>PW: headless launch + storageState betöltés
-        PW->>API: GET /api/auth/session
+        PW->>API: GET /api/auth/session (cachelve)
         API-->>PW: { user: {...} }
-        PW-->>Auth: session érvényes
         Auth-->>CLI: return (hitelesített browser kontextus)
     else Hiányzó/lejárt session
         Auth->>PW: non-headless launch
-        PW->>User: böngészőablak megnyitása
+        PW->>User: böngészőablak megnyítása
         User->>PW: manuális bejelentkezés
         PW->>API: /api/auth/session polling
-        API-->>PW: { user: {...} }
         PW->>FS: storageState() → auth_state.json
         Auth-->>CLI: return (hitelesített browser kontextus)
     end
-    CLI->>Backup: exportPersonalChats(config, page)
+    CLI->>Backup: exportProjects(config, page)
+    Backup->>FS: backupExistingProjects() (rotáció)
+    Backup->>API: fetchProjectsPage(cursor) [snorlax/sidebar]
+    API-->>Backup: Projektek listája
+    loop Minden projekt
+        Backup->>API: fetchProjectConversationsPage(gizmoId, cursor)
+        API-->>Backup: Projekt csevegéslista
+        loop Minden projekt csevegés (throttlinggal 20-35s)
+            Backup->>API: fetchConversationWithRetry(id) [retry backoff]
+            API-->>Backup: Csevegés JSON
+            Backup->>Converter: convertToMarkdown(json, time, projectName)
+            Converter-->>Backup: Markdown string
+            Backup->>FS: saveProjectMarkdownChat(projectFolder, index, title, content)
+        end
+    end
+    Backup-->>CLI: savedProjectChatIds (Set)
+    CLI->>Backup: exportPersonalChats(config, page, excludeIds)
     Backup->>FS: backupExistingChats() (rotáció)
     Backup->>API: fetchConversationsPage(offset, limit)
-    API-->>Backup: Csevegéslista
-    loop Minden kiválasztott csevegés (maxChats-ig)
-        Backup->>API: fetchConversation(id)
+    API-->>Backup: Személyes csevegéslista (projekt chateket kizárva)
+    loop Minden kiválasztott csevegés (maxChats-ig, throttlinggal)
+        Backup->>API: fetchConversationWithRetry(id)
         API-->>Backup: Csevegés részletes gráfja
         Backup->>Converter: convertToMarkdown(json, time)
         Converter-->>Backup: Markdown string
         Backup->>FS: saveMarkdownChat(index, title, content)
-        FS-->>Backup: Mentett fájl útvonal
     end
     Backup-->>CLI: BackupSummary statisztika
     CLI->>User: Futási összegzés konzolon

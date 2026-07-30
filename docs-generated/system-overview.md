@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-03-ig | **Utolsó frissítés:** cycle-03
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-04-ig | **Utolsó frissítés:** cycle-04 (2026-07-28)
 
 
 # Rendszer-áttekintés — ChatGPT Exporter
@@ -14,7 +14,7 @@
 
 A **ChatGPT Exporter** egy Node.js parancssori eszköz, amely a ChatGPT (személyes és Team előfizetés) beszélgetések és projektek automatizált, strukturált kimentésére (exportálására) szolgál. A Playwright Chromium böngésző-automatizálást használ hibrid/API-alapú megközelítéssel: a bejelentkezett böngésző-munkamenetet felhasználva közvetlenül a ChatGPT belső `backend-api` végpontjait hívja a chatek letöltéséhez.
 
-**Aktuális állapot (cycle-03):** Személyes csevegések automatizált exportálása Markdown formátumba, rotációs mentéssel és címsanitációval.
+**Aktuális állapot (cycle-04):** Személyes csevegések és workspace/Team projektek automatizált exportálása Markdown formátumba, rotációs mentéssel, rate-limit kezeléssel és session cachinggel.
 
 ---
 
@@ -107,6 +107,23 @@ A ChatGPT JSON gráfjából az aktív ág kerül kinyerésre (a `current_node`-t
 
 A folyamat indításakor a korábbi mentéseket a `chats/` gyökeréből átmozgatjuk a `chats/backup/<YYYY-MM-DD_HH-mm-ss>/` helyi időbélyeges mappába. Az új exportok sorszámozva (pl. `001-vilagos-porkolesu-kavek.md`) kerülnek mentésre, a fájlneveket sanitizálva (tiltott karakterek kiszűrése, lowercase és ékezetmentesítés).
 
+A projektek csevegései a `projects/<projekt-mappa>/` alá kerülnek, szintén sorszámozva. Névütközés esetén a projekt mappaneve `<név>-<id>` formátumba egészül ki.
+
+### 9. Workspace/Team projektek exportálása
+
+A script automatikusan exportálja a ChatGPT workspace projektek összes csevegését, megelőzve a személyes csevegések mentését. A projekt-exportálás folyamata:
+
+1. A projektek listája a `/backend-api/gizmos/snorlax/sidebar` végpontról kerül lekérésre (lapozással, limit: 100, owned_only: true).
+2. Minden projekthez a csevegések listája a `/backend-api/gizmos/<id>/conversations` végpontról kerül lekérésre.
+3. Az egyes csevegések letöltése a személyes chateknél megismert `fetchConversationWithRetry()` mechanizmussal történik, exponenciális backoff-fal (kezdeti 30s, max 300s, 5 kísérlet).
+4. A projekt csevegések ID-jai kizárásra kerülnek a személyes chat exportból (duplikáció elkerülése).
+
+**Rate-limit kezelés (cycle-04):**
+- Véletlenszerű várakozás minden API hívás előtt: 20, 25, 30 vagy 35 másodperc (egyenletes elosztásból véletlenszerűen).
+- Projektek közötti várakozás és lapozások között is throttling aktív.
+- Visszaszámlálás a konzolon (`Next call: Xs...`).
+- Session token caching: a `/api/auth/session` hívás eredménye Node.js oldali `WeakMap`-ban cachelve — csak az első híváskor kerül lekérdezésre.
+
 ---
 
 ## Állapotmodell
@@ -120,37 +137,59 @@ stateDiagram-v2
     InteraktivBejelentkezes --> MunkamenetMentes : sikeres bejelentkezés
     InteraktivBejelentkezes --> Hiba : timeout vagy böngésző bezárva
     MunkamenetMentes --> ErvenyesMunkamenet
-    ErvenyesMunkamenet --> BiztonsagiMentesRotacio
-    BiztonsagiMentesRotacio --> CsevegeslistaLekeres
-    CsevegeslistaLekeres --> CsevegesekExportjaLoop
-    state CsevegesekExportjaLoop {
-        [*] --> APIKeres
-        APIKeres --> MarkdownKonvertalas : sikeres (200 OK)
-        APIKeres --> HibaNaplozas : egyedi lekérési/írási hiba
-        MarkdownKonvertalas --> FajlMentes
-        FajlMentes --> VarakozasThrottling
-        VarakozasThrottling --> [*] : maxChats elérése vagy lista vége
-        HibaNaplozas --> [*] : folytatás a következővel
+    ErvenyesMunkamenet --> ProjektExport
+    state ProjektExport {
+        [*] --> ProjektListaLekeres
+        ProjektListaLekeres --> ProjektCsevegesListaLekeres
+        ProjektCsevegesListaLekeres --> ProjektCsevegesekMentese
+        state ProjektCsevegesekMentese {
+            [*] --> APIKeresProjekt
+            APIKeresProjekt --> MarkdownKonvertalas : sikeres (200 OK)
+            APIKeresProjekt --> RateLimitRetry : 429 Too Many Requests
+            RateLimitRetry --> APIKeresProjekt : várakozás után
+            MarkdownKonvertalas --> FajlMentesProjekt
+            FajlMentesProjekt --> VarakozasThrottling
+            VarakozasThrottling --> [*] : lista vége
+        }
+        ProjektCsevegesekMentese --> [*]
     }
-    CsevegesekExportjaLoop --> FutasiOsszegzes
+    ProjektExport --> SzemelyesCsevegesekExport
+    state SzemelyesCsevegesekExport {
+        [*] --> BiztonsagiMentesRotacio
+        BiztonsagiMentesRotacio --> CsevegeslistaLekeres
+        CsevegeslistaLekeres --> CsevegesekExportjaLoop
+        state CsevegesekExportjaLoop {
+            [*] --> APIKeres
+            APIKeres --> MarkdownKonvertalas2 : sikeres (200 OK)
+            APIKeres --> HibaNaplozas : egyedi lekérési/írási hiba
+            MarkdownKonvertalas2 --> FajlMentes
+            FajlMentes --> VarakozasThrottling2
+            VarakozasThrottling2 --> [*] : maxChats elérése vagy lista vége
+            HibaNaplozas --> [*] : folytatás a következővel
+        }
+    }
+    SzemelyesCsevegesekExport --> FutasiOsszegzes
     FutasiOsszegzes --> [*]
     Hiba --> [*]
 ```
 
 ---
 
-## Endpoint-leltár (belső API, cycle-03)
+## Endpoint-leltár (belső API, cycle-04)
 
 | Endpoint | Metódus | Cél | Forrás |
 |---|---|---|---|
-| `/api/auth/session` | GET | Munkamenet érvényesítése | `src/auth.ts` |
-| `/backend-api/conversations` | GET | Csevegéslista lekérése lapozással | `src/api-client.ts` |
+| `/api/auth/session` | GET | Munkamenet érvényesítése (cachelve) | `src/auth.ts`, `src/api-client.ts` |
+| `/backend-api/conversations` | GET | Személyes csevegéslista lekérése lapozással | `src/api-client.ts` |
 | `/backend-api/conversation/<id>` | GET | Egyedi chat JSON adatok lekérése | `src/api-client.ts` |
+| `/backend-api/gizmos/snorlax/sidebar` | GET | Workspace projektek listájának lekérése lapozással | `src/api-client.ts` |
+| `/backend-api/gizmos/<id>/conversations` | GET | Projekt csevegéslista lekérése lapozással | `src/api-client.ts` |
 
 ---
 
-## Ismert korlátok (cycle-03)
+## Ismert korlátok (cycle-04)
 
-- A projektek és a hozzájuk tartozó csevegések exportálása még nem megvalósított (Cycle 04).
-- A csatolmányok letöltése és beágyazása még nem támogatott (Cycle 05).
-- Az inkrementális mentés (csak a változások letöltése) és az automatikus retry még nem támogatott (Cycle 06).
+- A csatolmányok letöltése és beágyazása még nem támogatott (tervezett).
+- Az inkrementális mentés (csak a változások letöltése) még nem támogatott.
+- A rate limit kezelés jelenleg fix véletlenszerű várakozáson alapul (20–35s); adaptív megoldás nem implementált.
+- A `/backend-api/gizmos/snorlax/sidebar` endpoint csak Team/Workspace fióknál érhető el; személyes fióknál a projekt-export automatikusan kihagyásra kerül.
