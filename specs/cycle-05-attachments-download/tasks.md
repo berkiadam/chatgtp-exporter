@@ -1,6 +1,6 @@
 # Cycle 05: Csatolmányok letöltése és beágyazása — Tasks
 
-**Státusz:** `Implementálásra kész`
+**Státusz:** `Validálásra kész`
 
 ## Prerequisite dokumentumok
 
@@ -44,11 +44,11 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 - [x] T016 [RED]   Hozd létre a valós munkamenetet ellenőrző E2E tesztet — `../../test/e2e/real-session.test.ts`
 - [x] T017 [GREEN] Futtasd és hibakeresd a valós munkamenetet ellenőrző E2E tesztet — `../../test/e2e/real-session.test.ts`
 - [x] T018         Hozd létre és tedd futtathatóvá a valós munkamenetet futtató shell scriptet — `../../test/e2e/cycle-05-real-session.sh`
-- [ ] T019 [CHECK] Futtasd a szimulált E2E tesztet a shell scripttel: `test/e2e/cycle-05-attachments-export.sh`
-- [ ] T020 [CHECK] Futtasd a valós session E2E tesztet a shell scripttel: `test/e2e/cycle-05-real-session.sh`
-- [ ] T021 [CHECK] Futtasd a teljes típusellenőrzést: `npm run typecheck`
+- [x] T019 [CHECK] Futtasd a szimulált E2E tesztet a shell scripttel: `test/e2e/cycle-05-attachments-export.sh`
+- [x] T020 [CHECK] Futtasd a valós session E2E tesztet a shell scripttel: `test/e2e/cycle-05-real-session.sh`
+- [x] T021 [CHECK] Futtasd a teljes típusellenőrzést: `npm run typecheck`
 
 ## Regressziós tesztek felülvizsgálata
 
-- [ ] TREG1 Ellenőrizd / frissítsd: `../../test/e2e/personal-chat-export.test.ts` — érintett, mert a markdown-converter visszatérési értéke és a backup flow megváltozott
-- [ ] TREG2 Ellenőrizd / frissítsd: `../../test/e2e/project-chat-export.test.ts` — érintett, mert a markdown-converter visszatérési értéke és a backup flow megváltozott
+- [x] TREG1 Ellenőrzézd / frissítsd: `../../test/e2e/personal-chat-export.test.ts` — érintett, mert a markdown-converter visszatérési értéke és a backup flow megváltozott
+- [x] TREG2 Ellenőrizd / frissítsd: `../../test/e2e/project-chat-export.test.ts` — érintett, mert a markdown-converter visszatérési értéke és a backup flow megváltozott
