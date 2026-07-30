@@ -238,25 +238,24 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
 
     // Try canvas extraction from blob: img elements
     const canvasResult = await page.evaluate(async (targetFileName) => {
-      const findTarget = (): HTMLImageElement | null => {
-        if (targetFileName) {
-          // Try exact match first
-          let t = document.querySelector(`img[alt="${targetFileName}"]`) as HTMLImageElement;
-          if (t) return t;
-          // Try partial match next
-          const imgs = Array.from(document.querySelectorAll('img')) as HTMLImageElement[];
-          t = imgs.find(img => img.alt && img.alt.includes(targetFileName)) || null!;
-          if (t) return t;
-        }
-        return null;
-      };
-
       // Poll until the target image is fully loaded (up to 10 seconds)
       const startTime = Date.now();
-      let target = findTarget();
-      while (target && (!target.complete || target.naturalWidth === 0) && (Date.now() - startTime < 10000)) {
+      let target: HTMLImageElement | null = null;
+
+      while (Date.now() - startTime < 10000) {
+        if (targetFileName) {
+          // Try exact match first
+          target = document.querySelector(`img[alt="${targetFileName}"]`) as HTMLImageElement;
+          // Try partial match next
+          if (!target) {
+            const imgs = Array.from(document.querySelectorAll('img')) as HTMLImageElement[];
+            target = imgs.find(img => img.alt && img.alt.includes(targetFileName)) || null;
+          }
+        }
+        if (target && target.complete && target.naturalWidth > 0) {
+          break;
+        }
         await new Promise(r => setTimeout(r, 100));
-        target = findTarget();
       }
 
       // Fallback: If no filename match found or it failed to load, query all blob: images and pick the largest completed one
