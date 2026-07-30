@@ -31,8 +31,8 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 ## 4. Backup orchestrator letöltési sorral és rate-limittel
 
 - [x] T010 [RED]   Írj integrációs teszteket a backup orchestrator csatolmány-letöltési, retry és rate-limiting viselkedésére — `../../test/integration/backup.test.ts`
-- [ ] T011 [GREEN] Módosítsd az `exportProjects` és `exportPersonalChats` metódusokat a letöltési sor, retry, és rate-limit logika kezelésére — `../../src/backup.ts`
-- [ ] T012 [CHECK] Futtasd: `npx vitest run test/integration/backup.test.ts`
+- [x] T011 [GREEN] Módosítsd az `exportProjects` és `exportPersonalChats` metódusokat a letöltési sor, retry, és rate-limit logika kezelésére — `../../src/backup.ts`
+- [x] T012 [CHECK] Futtasd: `npx vitest run test/integration/backup.test.ts`
 
 ## 5. E2E és valós session tesztek
 
