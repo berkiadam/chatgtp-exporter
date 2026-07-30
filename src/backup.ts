@@ -76,6 +76,7 @@ async function processAttachments(
         base64Data = await downloadAttachmentAsBase64(page, {
           download_url: downloadInfo.download_url,
           is_library_file: (downloadInfo as any).is_library_file,
+          file_name: (downloadInfo as any).file_name || att.originalName,
           conversation_url: (downloadInfo as any).gizmo_id && conversationId
             ? `/g/${(downloadInfo as any).gizmo_id}/c/${conversationId}`
             : (downloadInfo as any).conversation_url

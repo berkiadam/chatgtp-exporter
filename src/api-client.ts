@@ -173,7 +173,13 @@ export async function fetchAttachmentDownloadUrl(
       if (libRes.ok) {
         const libData = await libRes.json();
         if (libData.gizmo_id) {
-          return { is_library_file: true, gizmo_id: libData.gizmo_id, conversation_url: `/g/${libData.gizmo_id}` };
+          return {
+            is_library_file: true,
+            gizmo_id: libData.gizmo_id,
+            file_name: libData.file_name || null,
+            mime_type: libData.mime_type || null,
+            conversation_url: `/g/${libData.gizmo_id}`
+          };
         }
       }
     } catch {}
@@ -190,22 +196,40 @@ export async function fetchAttachmentDownloadUrl(
 /**
  * Downloads a binary file in the browser context and returns it encoded as a base64 string.
  */
-export async function downloadAttachmentAsBase64(page: Page, data: { download_url?: string; is_library_file?: boolean; conversation_url?: string }): Promise<string> {
+export async function downloadAttachmentAsBase64(page: Page, data: { download_url?: string; is_library_file?: boolean; conversation_url?: string; file_name?: string }): Promise<string> {
   if (data.is_library_file && data.conversation_url) {
+    const fileName = data.file_name ? encodeURIComponent(data.file_name) : null;
+
     return new Promise((resolve, reject) => {
+      let resolved = false;
+      const timer = setTimeout(() => {
+        page.off('response', listener);
+        if (!resolved) reject(new Error(`Timed out waiting for oaiusercontent response`));
+      }, 30000);
+
       const listener = async (response: any) => {
-        if (response.url().includes('oaiusercontent.com')) {
-          try {
-            const buffer = await response.body();
-            page.off('response', listener);
-            resolve(buffer.toString('base64'));
-          } catch (e) {
-            reject(e);
-          }
+        const url: string = response.url();
+        if (!url.includes('oaiusercontent.com')) return;
+        // If we know the filename, only accept a response that contains it in the URL
+        if (fileName && !url.includes(fileName)) return;
+        if (resolved) return;
+        resolved = true;
+        clearTimeout(timer);
+        page.off('response', listener);
+        try {
+          const buffer = await response.body();
+          resolve(buffer.toString('base64'));
+        } catch (e) {
+          reject(e);
         }
       };
+
       page.on('response', listener);
-      page.goto(new URL(data.conversation_url!, 'https://chatgpt.com').toString()).catch(reject);
+      page.goto(new URL(data.conversation_url!, 'https://chatgpt.com').toString()).catch((err) => {
+        clearTimeout(timer);
+        page.off('response', listener);
+        if (!resolved) reject(err);
+      });
     });
   }
 
