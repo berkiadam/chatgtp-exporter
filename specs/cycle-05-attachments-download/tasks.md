@@ -1,6 +1,6 @@
 # Cycle 05: Csatolmányok letöltése és beágyazása — Tasks
 
-**Státusz:** Implementálásra kész [analyze-loop]
+**Státusz:** `Implementálásra kész`
 
 ## Prerequisite dokumentumok
 
