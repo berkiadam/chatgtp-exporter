@@ -304,7 +304,8 @@ describe('Markdown Converter Unit Tests', () => {
         {
           id: 'file_000000005cdc8246afedf2daa4e0c55c',
           originalName: 'cat picture.jpg',
-          mimeType: 'image/jpeg'
+          mimeType: 'image/jpeg',
+          filename: '001-cat-picture.jpg'
         }
       ]);
       expect(existingFilenames.has('001-cat-picture.jpg')).toBe(true);
@@ -355,7 +356,8 @@ describe('Markdown Converter Unit Tests', () => {
         {
           id: 'file_pdf_123',
           originalName: 'report.pdf',
-          mimeType: 'application/pdf'
+          mimeType: 'application/pdf',
+          filename: '002-report.pdf'
         }
       ]);
       expect(existingFilenames.has('002-report.pdf')).toBe(true);

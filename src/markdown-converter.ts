@@ -198,7 +198,8 @@ export function convertToMarkdown(
             attachmentsList.push({
               id: assetId,
               originalName: name || originalName,
-              mimeType: mimeType
+              mimeType: mimeType,
+              filename: finalFilename
             });
           }
 
