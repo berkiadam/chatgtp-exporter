@@ -1,6 +1,6 @@
 # Cycle 05: Csatolmányok letöltése és beágyazása — Tasks
 
-**Státusz:** `Implementálásra kész`
+**Státusz:** Implementálásra kész [analyze-loop]
 
 ## Prerequisite dokumentumok
 
@@ -12,8 +12,8 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 ## 1. Markdown konverter bővítése
 
-- [ ] T001 [RED]   Frissítsd a Markdown Converter tesztjeit a csatolmány kinyerésére és formázására — `../../test/unit/markdown-converter.test.ts`
-- [ ] T002 [GREEN] Módosítsd a `convertToMarkdown` függvényt, hogy visszaadja az attachments listát és a relatív hivatkozásokat — `../../src/markdown-converter.ts`
+- [ ] T001 [RED]   Frissítsd a Markdown Converter tesztjeit az új `convertToMarkdown` interfészhez — `../../test/unit/markdown-converter.test.ts` — plan.md § `src/markdown-converter.ts`
+- [ ] T002 [GREEN] Módosítsd a `convertToMarkdown` függvényt az új paraméterekkel és visszatérési értékkel — `../../src/markdown-converter.ts` — plan.md § `src/markdown-converter.ts`
 - [ ] T003 [CHECK] Futtasd: `npx vitest run test/unit/markdown-converter.test.ts`
 
 ## 2. Fájlkezelő bővítése
@@ -40,11 +40,13 @@ _Az implementáló agent ezeket olvassa be a végrehajtás előtt._
 
 - [ ] T013 [RED]   Hozd létre a szimulált E2E tesztet a csatolmányos chatek exportálására és cache/skip működésére — `../../test/e2e/attachments-export.test.ts`
 - [ ] T014 [GREEN] Futtasd a szimulált E2E tesztet és hibakeresést, amíg le nem fut sikeresen — `../../test/e2e/attachments-export.test.ts`
-- [ ] T015 [RED]   Hozd létre a valós munkamenetet ellenőrző E2E tesztet — `../../test/e2e/cycle-05-real-session.test.ts`
-- [ ] T016 [GREEN] Futtasd a valós munkamenetet ellenőrző E2E tesztet (ha van érvényes session) vagy ellenőrizd a hibakezelését — `../../test/e2e/cycle-05-real-session.test.ts`
-- [ ] T017 [CHECK] Futtasd a szimulált E2E teszteket: `npx vitest run test/e2e/attachments-export.test.ts`
-- [ ] T018 [CHECK] Futtasd a valós session E2E tesztet: `npx vitest run test/e2e/cycle-05-real-session.test.ts`
-- [ ] T019 [CHECK] Futtasd a teljes típusellenőrzést: `npm run typecheck`
+- [ ] T015         Hozd létre és tedd futtathatóvá a szimulált E2E tesztet futtató shell scriptet — `../../test/e2e/cycle-05-attachments-export.sh`
+- [ ] T016 [RED]   Hozd létre a valós munkamenetet ellenőrző E2E tesztet — `../../test/e2e/real-session.test.ts`
+- [ ] T017 [GREEN] Futtasd és hibakeresd a valós munkamenetet ellenőrző E2E tesztet — `../../test/e2e/real-session.test.ts`
+- [ ] T018         Hozd létre és tedd futtathatóvá a valós munkamenetet futtató shell scriptet — `../../test/e2e/cycle-05-real-session.sh`
+- [ ] T019 [CHECK] Futtasd a szimulált E2E tesztet a shell scripttel: `test/e2e/cycle-05-attachments-export.sh`
+- [ ] T020 [CHECK] Futtasd a valós session E2E tesztet a shell scripttel: `test/e2e/cycle-05-real-session.sh`
+- [ ] T021 [CHECK] Futtasd a teljes típusellenőrzést: `npm run typecheck`
 
 ## Regressziós tesztek felülvizsgálata
 

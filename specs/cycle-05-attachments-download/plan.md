@@ -1,6 +1,6 @@
 # Cycle 05: Csatolmányok letöltése és beágyazása — Plan
 
-**Státusz:** `Task írásra kész`
+**Státusz:** Task írásra kész [analyze-loop]
 
 ## Cél és megközelítés
 
@@ -17,12 +17,12 @@ A beszélgetések exportálása során a script felismeri az üzenetekhez csatol
 
 ### `src/markdown-converter.ts`
 - **Függvény**: `convertToMarkdown` módosítása
-  - *Return type változás*: `string`-ről `{ markdown: string; attachments: Array<{ id: string; originalName: string; mimeType: string }> }` típusra változik.
+  - *Interfész változás*: `convertToMarkdown(conversation: Conversation, chatNumber: string, existingFilenames: Set<string>)` formára változik. Visszatérési értéke `string`-ről `{ markdown: string; attachments: Array<{ id: string; originalName: string; mimeType: string }> }` típusra változik.
   - *Viselkedés*:
     - Végigmegy az aktív ág üzenet-nódjain.
-    - Ha a `message.content.parts` tömbben `image_asset_pointer` vagy `file_asset_pointer` típusú objektumot talál, akkor kinyeri az asset `id`-ját.
+    - Ha a `message.content.parts` tömbben `image_asset_pointer` vagy `file_asset_pointer` típusú objektumot talál, vagy olyan objektumot, amely tartalmaz `asset_pointer` illetve `id` mezőt (fallback), akkor kinyeri az asset `id`-ját.
     - Megkeresi a `message.metadata.attachments` tömbben a megfelelő ID-val rendelkező csatolmányt a fájlnév, méret és MIME-típus kinyeréséhez.
-    - Generál egy tisztított, egyedi relatív elnevezést a fájlnak: `attachments/<chat-sorszám>-<sanitizált-név>` (ha a fájl már létezik és az ID eltér, az attachment ID utolsó 6 karakterét fűzzük hozzá a fájlnévhez a kiterjesztés előtt, pl. `001-image-5cdc82.png`, elkerülve a névütközéseket és a hibás cache-találatokat).
+    - Generál egy tisztított, egyedi relatív elnevezést a fájlnak: `attachments/<chat-sorszám>-<sanitizált-név>` (ha a fájl már létezik és az ID eltér, az attachment ID utolsó 6 karakterét fűzzük hozzá a fájlnévhez a kiterjesztés előtt, pl. `001-image-e0c55c.png` a mintaként szereplő `file_000000005cdc8246afedf2daa4e0c55c` ID esetén, elkerülve a névütközéseket és a hibás cache-találatokat). A névütközés és lemez-létezés ellenőrzése az `existingFilenames` halmaz segítségével történik (minden újonnan generált fájlnevet a `convertToMarkdown` szintén hozzáad a halmazhoz a feldolgozás során).
     - Ha kép (MIME-típus `image/` vagy `image_asset_pointer`), akkor `![név](attachments/fájlnév)` formátumot illeszt be, egyébként `[név](attachments/fájlnév)` linket.
     - Ha nincs megadott név, fallback: `attachment-<file_id>.<kiterjesztés>` (a kiterjesztést a MIME típus alapján határozzuk meg).
     - Összegyűjti és visszaadja az egyedi letöltendő fájlok listáját.
@@ -42,7 +42,8 @@ A beszélgetések exportálása során a script felismeri az üzenetekhez csatol
 ### `src/backup.ts`
 - **Függvények**: `exportProjects` és `exportPersonalChats` módosítása
   - *Viselkedés*:
-    - Miután megvan a Markdown és az `attachments` tömb a konvertertől:
+    - A hívó fél az exportálás megkezdése előtt beolvassa a lemezről a már meglévő fájlneveket egy `existingFilenames: Set<string>` halmazba.
+    - Miután megvan a Markdown és az `attachments` tömb a konvertertől (melynek hívása során átadjuk az `existingFilenames` halmazt):
       - Végigmegyünk a letöltendő csatolmányokon.
       - Ellenőrizzük, hogy a csatolmány létezik-e a lemezen (caching). Ha igen, kiírjuk a konzolra, hogy `[Skipped]` és kihagyjuk az API hívásokat.
       - Ha nem létezik, letöltési kérést indítunk:
@@ -50,7 +51,7 @@ A beszélgetések exportálása során a script felismeri az üzenetekhez csatol
         2. Letöltjük base64 formátumban (`downloadAttachmentAsBase64`).
         3. Mentjük a lemezre (`saveAttachmentBinary`).
       - Minden sikeres letöltés után 1-2 másodperces késleltetést (jitter) tartunk.
-      - Ha hiba történik (pl. 404, hálózati timeout), a script maximum 3-szor próbálkozik exponenciális backoff-fal (2s, 4s, 8s).
+      - Ha hiba történik (pl. 404, hálózati timeout), a script maximum 3-szor próbálkozik exponenciális backoff-fal (2s, 4s, 8s). A retry során újra lekérjük a letöltési URL-t a belső API-tól (`fetchAttachmentDownloadUrl`), így ha a korábbi URL időközben lejárt vagy hibás volt, friss URL-lel próbálkozunk.
       - Ha a hiba továbbra is fennáll, warning üzenetet írunk a konzolra és folytatjuk a többi letöltést/csevegést. Ha 401/403 hitelesítési hiba lép fel, azt továbbdobjuk a CLI felé az újraautentikációhoz.
 
 ## Új függőségek
@@ -135,7 +136,8 @@ A tesztek három szinten fognak futni:
    - Előre elhelyezünk egy fájlt az `attachments/` mappában.
    - Futtatjuk a CLI-t.
    - Ellenőrzés: A logokban megjelenik a kihagyás (skip) jelzés, és az API hívások nem futnak le a meglévő fájlra.
-3. **Valós munkamenet E2E teszt script (`test/e2e/cycle-05-real-session.test.ts`):**
+3. Valós munkamenet E2E tesztfájl (`test/e2e/real-session.test.ts`) és futtató script (`test/e2e/cycle-05-real-session.sh`):
+   - A `cycle-05-real-session.sh` script futtatja a `real-session.test.ts` tesztet a konvencióknak megfelelően.
    - Megpróbálja betölteni a valós `auth_state.json` állományt.
    - Ha a session lejárt (401/403), tiszta hibaüzenettel tér vissza: *"A munkamenet lejárt..."*.
    - Ha érvényes, letölti a legutolsó chatet, és ellenőrzi a csatolmányok fizikai létrejöttét.
@@ -150,7 +152,7 @@ A tesztek három szinten fognak futni:
 6. `src/api-client.ts` bővítése és integrációs tesztek implementálása.
 7. `src/backup.ts` bővítése a letöltő sor feldolgozásával, jitter és backoff retry megvalósításával.
 8. Szimulált E2E teszt megírása és futtatása.
-9. Valós session E2E teszt script megírása.
+9. Valós session E2E tesztfájl (`real-session.test.ts`) és futtató script (`cycle-05-real-session.sh`) megírása.
 10. Validációs tesztek futtatása (07 fázis).
 11. Rendszerdokumentáció szinkronizálása (08 fázis).
 
