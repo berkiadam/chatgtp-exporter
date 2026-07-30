@@ -198,40 +198,82 @@ export async function fetchAttachmentDownloadUrl(
  */
 export async function downloadAttachmentAsBase64(page: Page, data: { download_url?: string; is_library_file?: boolean; conversation_url?: string; file_name?: string }): Promise<string> {
   if (data.is_library_file && data.conversation_url) {
-    const fileName = data.file_name ? encodeURIComponent(data.file_name) : null;
+    const conversationUrl = new URL(data.conversation_url!, 'https://chatgpt.com').toString();
 
-    return new Promise((resolve, reject) => {
-      let resolved = false;
-      const timer = setTimeout(() => {
-        page.off('response', listener);
-        if (!resolved) reject(new Error(`Timed out waiting for oaiusercontent response`));
-      }, 30000);
+    // Strategy 1: Navigate to conversation page, wait for blob: img elements, extract via Canvas
+    await page.goto(conversationUrl, { waitUntil: 'domcontentloaded' });
 
-      const listener = async (response: any) => {
-        const url: string = response.url();
-        if (!url.includes('oaiusercontent.com')) return;
-        // If we know the filename, only accept a response that contains it in the URL
-        if (fileName && !url.includes(fileName)) return;
-        if (resolved) return;
-        resolved = true;
-        clearTimeout(timer);
-        page.off('response', listener);
-        try {
-          const buffer = await response.body();
-          resolve(buffer.toString('base64'));
-        } catch (e) {
-          reject(e);
-        }
-      };
-
-      page.on('response', listener);
-      page.goto(new URL(data.conversation_url!, 'https://chatgpt.com').toString()).catch((err) => {
-        clearTimeout(timer);
-        page.off('response', listener);
-        if (!resolved) reject(err);
-      });
+    // Also set up response interceptor for oaiusercontent as a secondary capture
+    let resolveOai: ((buf: Buffer) => void) | null = null;
+    const oaiPromise = new Promise<Buffer | null>(resolve => {
+      resolveOai = resolve;
+      setTimeout(() => resolve(null), 12000);
     });
+    const oaiListener = async (response: any) => {
+      const url: string = response.url();
+      if (!url.includes('oaiusercontent.com')) return;
+      try {
+        const buf = await response.body();
+        if (buf.length > 0 && resolveOai) { resolveOai(buf); }
+      } catch {}
+    };
+    page.on('response', oaiListener);
+
+    // Wait for images to be rendered in the DOM
+    await page.waitForTimeout(10000);
+
+    // Try canvas extraction from blob: img elements
+    const canvasResult = await page.evaluate(async () => {
+      const imgs = Array.from(document.querySelectorAll('img[src^="blob:"]')) as HTMLImageElement[];
+      const loaded = imgs.filter(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0);
+      if (!loaded.length) return null;
+
+      // Prefer the largest image (most likely to be the uploaded attachment, not a small icon)
+      const target = loaded.reduce((prev, curr) =>
+        (curr.naturalWidth * curr.naturalHeight > prev.naturalWidth * prev.naturalHeight) ? curr : prev
+      );
+
+      const canvas = document.createElement('canvas');
+      canvas.width = target.naturalWidth;
+      canvas.height = target.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+
+      try {
+        ctx.drawImage(target, 0, 0);
+        const dataUrl = canvas.toDataURL('image/png');
+        return dataUrl.split(',')[1] || null;
+      } catch {
+        // Cross-origin tainted canvas - try fetching the blob URL directly
+        try {
+          const blobResp = await fetch(target.src);
+          const blob = await blobResp.blob();
+          return await new Promise<string | null>(resolve => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const result = reader.result as string;
+              resolve(result.includes(',') ? result.split(',')[1] : result);
+            };
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+          });
+        } catch {
+          return null;
+        }
+      }
+    });
+
+    page.off('response', oaiListener);
+
+    if (canvasResult) return canvasResult;
+
+    // Strategy 2: Use oaiusercontent response that was captured during page load
+    const oaiBuf = await oaiPromise;
+    if (oaiBuf && oaiBuf.length > 0) return oaiBuf.toString('base64');
+
+    throw new Error(`Could not capture library file image via DOM or network interception`);
   }
+
 
   return await page.evaluate(async (url: string) => {
     const response = await fetch(url);
