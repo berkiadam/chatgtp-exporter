@@ -14,7 +14,10 @@ async function getSession(page: Page): Promise<{ accessToken: string; accountId:
       const res = await fetch('/api/auth/session');
       if (res.status === 200) {
         const s = await res.json();
-        return { accessToken: s.accessToken || '', accountId: s.account?.id || '' };
+        // Check for active workspace/account ID in localStorage, falling back to account.id
+        const activeAccount = window.localStorage.getItem('_account');
+        const cleanAccountId = activeAccount ? activeAccount.replace(/^"|"$/g, '') : '';
+        return { accessToken: s.accessToken || '', accountId: cleanAccountId || s.account?.id || '' };
       }
     } catch {}
     return { accessToken: '', accountId: '' };
@@ -104,7 +107,7 @@ export async function fetchProjectsPage(page: Page, cursor?: string, workspaceId
     const targetAccountId = wsId || acctId;
     if (targetAccountId) headers['ChatGPT-Account-ID'] = targetAccountId;
 
-    let url = `/backend-api/gizmos/snorlax/sidebar?owned_only=true&conversations_per_gizmo=0&limit=100`;
+    let url = `/backend-api/gizmos/snorlax/sidebar?owned_only=true&conversations_per_gizmo=0&limit=50`;
     if (cursorVal) url += `&cursor=${encodeURIComponent(cursorVal)}`;
 
     const response = await fetch(url, { headers });
