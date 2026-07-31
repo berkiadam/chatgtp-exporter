@@ -6,6 +6,7 @@ import {
   fetchProjectsPage,
   fetchProjectConversationsPage,
   fetchAttachmentDownloadUrl,
+  fetchSandboxDownloadUrl,
   downloadAttachmentAsBase64
 } from './api-client.js';
 import { convertToMarkdown, sanitizeFilename } from './markdown-converter.js';
@@ -44,7 +45,7 @@ async function processAttachments(
   page: Page,
   backupDir: string,
   projectFolder: string | undefined,
-  attachments: Array<{ id: string; originalName: string; mimeType: string; filename: string }>,
+  attachments: Array<{ id: string; originalName: string; mimeType: string; filename: string; sandboxPath?: string; messageId?: string }>,
   workspaceId?: string,
   conversationId?: string
 ): Promise<void> {
@@ -68,9 +69,13 @@ async function processAttachments(
     
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        // Fetch fresh download URL on each attempt in case it expired
-        const downloadInfo = await fetchAttachmentDownloadUrl(page, att.id, workspaceId);
-        
+        // Fetch fresh download URL on each attempt in case it expired. Code-interpreter-generated
+        // files (sandbox:/mnt/data/... links) have no plain file_id lookup - they need the
+        // dedicated interpreter/download endpoint, keyed by message id + sandbox path instead.
+        const downloadInfo = att.sandboxPath && att.messageId
+          ? await fetchSandboxDownloadUrl(page, conversationId!, att.messageId, att.sandboxPath, workspaceId)
+          : await fetchAttachmentDownloadUrl(page, att.id, workspaceId, conversationId);
+
         // Fetch raw binary content in base64
         // For project library files, downloadInfo.is_library_file is true and we use browser interception
         base64Data = await downloadAttachmentAsBase64(page, {
@@ -84,11 +89,18 @@ async function processAttachments(
         success = true;
         break;
       } catch (err: any) {
+        // ChatGPT itself denies access to this file (confirmed: its own web UI can't load it
+        // either) - retrying won't help, so skip straight to the next attachment.
+        if (err.message && err.message.includes('403')) {
+          console.warn(`\n[Forbidden] Attachment "${att.originalName}" download failed: ChatGPT denied access (403 Forbidden). Skipping, will not retry.`);
+          break;
+        }
+
         if (attempt === maxAttempts) {
           console.warn(`\n[Warning] Failed to download attachment "${att.originalName}" after ${maxAttempts} attempts: ${err.message}`);
           break;
         }
-        
+
         // Exponential backoff delays: 2s, 4s, 8s (minimized to 1ms during Vitest integration runs)
         const backoffMs = isTest ? 1 : Math.pow(2, attempt) * 1000;
         console.log(`\nDownload failed. Retrying in ${backoffMs / 1000}s (Attempt ${attempt}/${maxAttempts})...`);

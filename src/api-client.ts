@@ -158,10 +158,11 @@ export async function fetchProjectConversationsPage(page: Page, gizmoId: string,
 export async function fetchAttachmentDownloadUrl(
   page: Page,
   fileId: string,
-  workspaceId?: string
+  workspaceId?: string,
+  conversationId?: string
 ): Promise<{ download_url?: string; file_name?: string; mime_type?: string; is_library_file?: boolean; gizmo_id?: string; conversation_url?: string }> {
   const { accessToken, accountId } = await getSession(page);
-  return await page.evaluate(async ({ id, wsId, token, acctId }) => {
+  return await page.evaluate(async ({ id, wsId, token, acctId, convId }) => {
     const headers: Record<string, string> = { 'Accept': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const targetAccountId = wsId || acctId;
@@ -175,6 +176,29 @@ export async function fetchAttachmentDownloadUrl(
       if (libRes.ok) {
         const libData = await libRes.json();
         if (libData.is_library_file === true) {
+          // Confirmed via HAR analysis of a real browser session: passing the current
+          // conversation id as check_context_scopes_for_conversation_id lets the backend
+          // authorize the download directly (no browser DOM/canvas capture needed at all -
+          // this also covers non-image library files like PDFs, which no canvas trick can
+          // ever handle). Only fall back to the DOM-based strategy if this doesn't work.
+          if (convId) {
+            try {
+              const directUrl = `/backend-api/files/download/${id}?inline=true&download_intent=false&check_context_scopes_for_conversation_id=${convId}`;
+              const directRes = await fetch(directUrl, { headers });
+              if (directRes.ok) {
+                const directData = await directRes.json();
+                if (directData.download_url) {
+                  return {
+                    is_library_file: true,
+                    download_url: directData.download_url,
+                    file_name: directData.file_name || libData.file_name || null,
+                    mime_type: directData.mime_type || libData.mime_type || null
+                  };
+                }
+              }
+            } catch {}
+          }
+
           return {
             is_library_file: true,
             gizmo_id: libData.gizmo_id,
@@ -192,7 +216,36 @@ export async function fetchAttachmentDownloadUrl(
       throw new Error(`ChatGPT API error: ${response.status}`);
     }
     return await response.json();
-  }, { id: fileId, wsId: workspaceId, token: accessToken, acctId: accountId });
+  }, { id: fileId, wsId: workspaceId, token: accessToken, acctId: accountId, convId: conversationId });
+}
+
+/**
+ * Resolves a code-interpreter-generated file (a "sandbox:/mnt/data/..." link in an assistant
+ * message) to a signed download URL. Confirmed via HAR analysis of a real download: there is no
+ * plain file_id lookup for these - the backend requires the id of the message that carries the
+ * link plus the exact sandbox path.
+ */
+export async function fetchSandboxDownloadUrl(
+  page: Page,
+  conversationId: string,
+  messageId: string,
+  sandboxPath: string,
+  workspaceId?: string
+): Promise<{ download_url?: string; file_name?: string }> {
+  const { accessToken, accountId } = await getSession(page);
+  return await page.evaluate(async ({ convId, msgId, sbPath, wsId, token, acctId }) => {
+    const headers: Record<string, string> = { 'Accept': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const targetAccountId = wsId || acctId;
+    if (targetAccountId) headers['ChatGPT-Account-ID'] = targetAccountId;
+
+    const url = `/backend-api/conversation/${convId}/interpreter/download?message_id=${msgId}&sandbox_path=${encodeURIComponent(sbPath)}`;
+    const response = await fetch(url, { headers });
+    if (response.status !== 200) {
+      throw new Error(`ChatGPT API error: ${response.status}`);
+    }
+    return await response.json();
+  }, { convId: conversationId, msgId: messageId, sbPath: sandboxPath, wsId: workspaceId, token: accessToken, acctId: accountId });
 }
 
 /**
@@ -202,24 +255,55 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
   if (data.is_library_file && data.conversation_url) {
     const conversationUrl = new URL(data.conversation_url!, 'https://chatgpt.com').toString();
 
+    // Detect ChatGPT itself denying access to the file. Confirmed via HAR analysis that when
+    // the backend returns 403 here, the real image bytes never reach ANY client - not even
+    // ChatGPT's own web app, which silently shows a workspace-logo placeholder in this case.
+    // There is nothing to recover in that situation, so fail fast instead of burning the full
+    // canvas/oai wait window and instead of risking capturing that placeholder as "the file".
+    let forbidden = false;
+    const forbiddenListener = (response: any) => {
+      if (response.url().includes('/backend-api/files/download/') && response.status() === 403) {
+        forbidden = true;
+      }
+    };
+    page.on('response', forbiddenListener);
+
     // Strategy 1: Navigate to conversation page, wait for blob: img elements, extract via Canvas
     await page.goto(conversationUrl, { waitUntil: 'domcontentloaded' });
 
-    // Also set up response interceptor for oaiusercontent as a secondary capture
-    let resolveOai: ((buf: Buffer) => void) | null = null;
-    const oaiPromise = new Promise<Buffer | null>(resolve => {
-      resolveOai = resolve;
-      setTimeout(() => resolve(null), 12000);
-    });
+    // Give the page a moment to issue its own download request for the file.
+    await page.waitForTimeout(2500);
+    if (forbidden) {
+      page.off('response', forbiddenListener);
+      throw new Error(`403 Forbidden: ChatGPT denied access to this attachment (its own web UI cannot load it either)`);
+    }
+
+    // Also set up response interceptor for oaiusercontent as a secondary capture.
+    // NOTE: small UI assets (workspace/enterprise logo, avatars, etc.) are also served from
+    // oaiusercontent.com and load early during page bootstrap, so we cannot just accept the
+    // first response - we collect everything seen during the wait window and, once the window
+    // closes, pick the largest one above a minimum size floor. Real attachments are essentially
+    // always far bigger than the small square UI icons (e.g. the ~6KB 192x192 workspace logo),
+    // so this discards those without needing DOM correlation (which isn't possible when the
+    // real <img> never renders at all, as happens when the download itself is forbidden).
+    const MIN_OAI_CAPTURE_BYTES = 20_000;
+    const oaiCaptures: Buffer[] = [];
     const oaiListener = async (response: any) => {
       const url: string = response.url();
       if (!url.includes('oaiusercontent.com')) return;
       try {
         const buf = await response.body();
-        if (buf.length > 0 && resolveOai) { resolveOai(buf); }
+        if (buf.length > 0) { oaiCaptures.push(buf); }
       } catch {}
     };
     page.on('response', oaiListener);
+    const oaiPromise = new Promise<Buffer | null>(resolve => {
+      setTimeout(() => {
+        const candidates = oaiCaptures.filter(b => b.length >= MIN_OAI_CAPTURE_BYTES);
+        if (candidates.length === 0) { resolve(null); return; }
+        resolve(candidates.reduce((biggest, curr) => curr.length > biggest.length ? curr : biggest));
+      }, 12000);
+    });
 
     // Wait for the selector and scroll it into view to trigger lazy loading
     if (data.file_name) {
@@ -302,8 +386,13 @@ export async function downloadAttachmentAsBase64(page: Page, data: { download_ur
     }, data.file_name || null);
 
     page.off('response', oaiListener);
+    page.off('response', forbiddenListener);
 
     if (canvasResult) return canvasResult;
+
+    if (forbidden) {
+      throw new Error(`403 Forbidden: ChatGPT denied access to this attachment (its own web UI cannot load it either)`);
+    }
 
     // Strategy 2: Use oaiusercontent response that was captured during page load
     const oaiBuf = await oaiPromise;
