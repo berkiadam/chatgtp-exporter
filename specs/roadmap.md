@@ -78,7 +78,7 @@
 
 ---
 
-## Cycle 05 — Csatolmányok letöltése és beágyazása
+## Cycle 05 — Csatolmányok letöltése és beágyazása ✅ (kész)
 
 **Viselkedés:** A beszélgetések letöltése során a script felismeri az üzenetekhez tartozó csatolmányokat (képeket és egyéb fájlokat). Letölti őket a megfelelő `attachments/` mappába (személyes chateknél `chats/attachments/`, projekt chateknél `projects/<projekt-név>/attachments/`), és a Markdown fájlokban relatív linkekkel hivatkozik rájuk.
 
