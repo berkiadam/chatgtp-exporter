@@ -80,10 +80,19 @@ export function convertToMarkdown(
   // Reverse the path to process messages in chronological order (root to leaf)
   pathNodes.reverse();
   
-  // Filter for nodes that are user or assistant messages only
+  // Filter for nodes that are user or assistant messages. Tool-role nodes are normally internal
+  // (code execution, browsing, file-search chatter) and should stay hidden, but image generation
+  // results (e.g. DALL-E) are also delivered as tool-role messages carrying an image_asset_pointer
+  // part - without this carve-out those generated images are silently dropped from the export
+  // entirely (not even as a placeholder), even though they render normally in the ChatGPT UI.
   const chatNodes = pathNodes.filter(node => {
     const role = node.message?.author?.role;
-    return role === 'user' || role === 'assistant';
+    if (role === 'user' || role === 'assistant') return true;
+    if (role === 'tool') {
+      const parts = node.message?.content?.parts || [];
+      return parts.some((part: any) => part && typeof part === 'object' && part.content_type === 'image_asset_pointer');
+    }
+    return false;
   });
   
   // Determine model from default_model_slug, fallback to assistant metadata, or unknown
