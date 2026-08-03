@@ -6,6 +6,10 @@ Egy Node.js parancssori alkalmazás, amely automatizálja a ChatGPT beszélgeté
 > **Figyelem: Az exportálás nagyon sokáig tarthat!**
 > A letöltési folyamat akár több órát is igénybe vehet, mert az API hívások között kötelező véletlenszerű várakozási időket iktatunk be, hogy elkerüljük a robot-érzékelést és a fiók kitiltását. Kérjük, hagyj elegendő időt a futásnak, és ne szakítsd meg a folyamatot, mert a letöltés jelenleg nem tudja folytatni az előző futás megszakadt pontjától.
 
+> [!CAUTION]
+> **Biztonsági figyelmeztetés: Kiemelten vigyázz az `auth_state.json` fájlra!**
+> Ez a fájl tárolja a bejelentkezett böngésző-munkamenetet (sütiket és local storage-ot). **Szigorúan tilos megosztani, közzétenni vagy nyilvános helyre feltölteni**, mert a tartalmával bárki bejelentkezés nélkül beléphet a ChatGPT fiókodba! A fájl alapértelmezetten szerepel a `.gitignore` fájlban, hogy véletlenül se lehessen verziókezelőbe commitolni.
+
 ## Funkciók
 
 - **Munkamenet-kezelés**: Észleli a meglévő bejelentkezési sessiont, újrahasználja a böngésző tokeneket és automatikusan betölti őket.
