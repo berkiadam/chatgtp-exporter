@@ -3,3 +3,4 @@ node_modules/*
 .cursor/*
 chatGTP-backup/*
 .claude/*
+auth_state.json
