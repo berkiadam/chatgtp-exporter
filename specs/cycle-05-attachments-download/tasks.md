@@ -1,6 +1,6 @@
 # Cycle 05: Csatolmányok letöltése és beágyazása — Tasks
 
-**Státusz:** `Validálásra kész`
+**Státusz:** `Kész`
 
 ## Prerequisite dokumentumok
 

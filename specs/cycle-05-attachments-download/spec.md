@@ -1,6 +1,6 @@
 # Cycle 05: Csatolmányok letöltése és beágyazása
 
-**Státusz:** `Tervezésre kész`
+**Státusz:** `Kész`
 
 ## Célkitűzés
 

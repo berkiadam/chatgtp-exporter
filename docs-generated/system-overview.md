@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-04-ig | **Utolsó frissítés:** cycle-04 (2026-07-28)
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-05-ig | **Utolsó frissítés:** cycle-05 (2026-08-03)
 
 
 # Rendszer-áttekintés — ChatGPT Exporter
@@ -14,7 +14,7 @@
 
 A **ChatGPT Exporter** egy Node.js parancssori eszköz, amely a ChatGPT (személyes és Team előfizetés) beszélgetések és projektek automatizált, strukturált kimentésére (exportálására) szolgál. A Playwright Chromium böngésző-automatizálást használ hibrid/API-alapú megközelítéssel: a bejelentkezett böngésző-munkamenetet felhasználva közvetlenül a ChatGPT belső `backend-api` végpontjait hívja a chatek letöltéséhez.
 
-**Aktuális állapot (cycle-04):** Személyes csevegések és workspace/Team projektek automatizált exportálása Markdown formátumba, rotációs mentéssel, rate-limit kezeléssel és session cachinggel.
+**Aktuális állapot (cycle-05):** Személyes csevegések és workspace/Team projektek automatizált exportálása Markdown formátumba rotációs mentéssel, csatolmányok (képek, fájlok) letöltésével és beágyazásával, rate-limit kezeléssel, exponenciális backoff-fal és cachinggel.
 
 ---
 
@@ -99,9 +99,16 @@ graph TD
 
 A hitelesített `GET /backend-api/conversations` kéréssel a script lekéri a csevegések listáját lapozással (alapértelmezett limit: 28). A `maxChats` konfiguráció határozza meg a mentendő csevegések felső korlátját.
 
-### 7. Markdown konvertálás
+### 7. Markdown konvertálás és Csatolmányok kezelése
 
-A ChatGPT JSON gráfjából az aktív ág kerül kinyerésre (a `current_node`-tól a szülőkön visszafelé a gyökérig, majd időrendbe állítva). Csak a `user` és `assistant` üzeneteket mentjük, a csatolmányokat pedig helyőrzőkkel (`[Csatolmány: <id_vagy_nev>]`) jelöljük. A frontmatter YAML fejlécet tartalmaz: `conversation_id`, `created_at` (ISO formátumban), és `model` adatokkal.
+A ChatGPT JSON gráfjából az aktív ág kerül kinyerésre (a `current_node`-tól a szülőkön visszafelé a gyökérig, majd időrendbe állítva). Csak a `user` és `assistant` üzeneteket mentjük.
+A folyamat felismeri az üzenetekhez csatolt fájlokat és képeket. Ezek helyére Markdown relatív hivatkozásokat generál (beágyazott képek vagy fájllinkek), és összeállít egy letöltési sort (queue).
+
+**Csatolmányok letöltése:**
+A letöltési sor alapján a script lekéri a csatolmányok letöltési URL-jét, majd base64 formátumban letölti a fájlokat a hitelesített böngésző kontextusában, végül binárisként lemezre menti őket az `attachments/` alkönyvtárakba. A folyamat tartalmaz:
+- **Rate-limiting (jitter):** 1-2 másodperces véletlenszerű várakozás a csatolmány letöltések között.
+- **Retry logika (exponenciális backoff):** Hiba esetén max 3-szori újrapróbálkozás.
+- **Caching (Skip):** Ha a csatolmány már létezik a lemezen, kihagyja az API hívást.
 
 ### 8. Rotációs biztonsági mentés és fájlmentés
 
@@ -184,12 +191,13 @@ stateDiagram-v2
 | `/backend-api/conversation/<id>` | GET | Egyedi chat JSON adatok lekérése | `src/api-client.ts` |
 | `/backend-api/gizmos/snorlax/sidebar` | GET | Workspace projektek listájának lekérése lapozással | `src/api-client.ts` |
 | `/backend-api/gizmos/<id>/conversations` | GET | Projekt csevegéslista lekérése lapozással | `src/api-client.ts` |
+| `/backend-api/files/download/{file_id}` | GET | Egyedi csatolmány letöltési URL lekérése | `src/api-client.ts` |
 
 ---
 
-## Ismert korlátok (cycle-04)
+## Ismert korlátok (cycle-05)
 
-- A csatolmányok letöltése és beágyazása még nem támogatott (tervezett).
 - Az inkrementális mentés (csak a változások letöltése) még nem támogatott.
-- A rate limit kezelés jelenleg fix véletlenszerű várakozáson alapul (20–35s); adaptív megoldás nem implementált.
+- A rate limit kezelés jelenleg fix véletlenszerű várakozáson alapul a chateknél (20–35s); adaptív megoldás nem implementált.
 - A `/backend-api/gizmos/snorlax/sidebar` endpoint csak Team/Workspace fióknál érhető el; személyes fióknál a projekt-export automatikusan kihagyásra kerül.
+- Történeti, korábban kimentett chatek utólagos, regresszív csatolmány-letöltése nem támogatott (csak az aktuálisan futó export során töltődnek le).

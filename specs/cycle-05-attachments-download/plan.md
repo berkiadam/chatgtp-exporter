@@ -1,6 +1,6 @@
 # Cycle 05: Csatolmányok letöltése és beágyazása — Plan
 
-**Státusz:** `Task írásra kész`
+**Státusz:** `Kész`
 
 ## Cél és megközelítés
 
