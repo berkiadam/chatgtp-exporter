@@ -94,19 +94,57 @@
 
 ---
 
-## Cycle 06 — Inkrementális mentés és rate limiting
+## Cycle 06 — Projekt leírások mentése ✅ (kész)
+
+**Viselkedés:** A ChatGPT Team projektek kimentésekor (exportálásakor) a projekthez tartozó leírást is elmenti a projekt könyvtárának gyökerében egy `000-project-description.md` nevű fájlban, amennyiben a projektnek van megadott leírása (Instructions).
+
+**Érintett komponensek:**
+- `src/file-manager.ts` (új `saveProjectDescription` függvény)
+- `src/backup.ts` (projektadatok lekérdezésének és mentésének kiegészítése)
+
+**Előfeltétel:** Cycle 05
+
+**Mock stratégia:** Olyan mock API válaszok használata, ahol egyes projektek rendelkeznek instructions leírással, mások pedig üresek.
+
+**Teszt kritérium:** A leírással rendelkező projekteknél a célmappában létrejön a `000-project-description.md` fájl a megfelelő leírással, a leírás nélküli projekteknél pedig nem jön létre ez a fájl.
+
+---
+
+## Cycle 07 — Megszakítható és folytatható exportálás
+
+**Viselkedés:** Induláskor a script egy `download-plan` fájlt hoz létre a `chatGTP-backup` mappában, mely tartalmazza az összes letöltendő privát chatet, projektet és azok csevegéseit, valamint a letöltési állapotukat. Ha a script indításakor már létezik ez a fájl, megkérdezi a felhasználót, hogy folytassa-e a korábbi mentést, vagy kezdje előről. Sikeres letöltések után a terv fájlban frissül a letöltött csevegések állapota (pl. csatolmányokkal együtt), így megszakítás után onnan folytatódik a mentés, ahol abbamaradt.
+
+**Érintett komponensek:**
+- `src/backup.ts` (exportálási folyamat módosítása, a download-plan betöltése, generálása és futás közbeni frissítése)
+- `src/file-manager.ts` (a plan fájl olvasása és mentése a lemezre)
+- `src/index.ts` (felhasználói döntés bekérése létező plan fájl esetén a folytatásról / újrakezdésről)
+
+**Előfeltétel:** Cycle 06
+
+**Mock stratégia:** Szimulált CLI input (pl. readline/prompts mockolása) a folytatás/újrakezdés kérdésre, valamint mock API válaszok és félbeszakított, majd folytatott futás tesztelése mock állományokkal.
+
+**Teszt kritérium:**
+- Mentés indításakor létrejön a plan fájl a letöltendő csevegések és projektek listájával, `pending` állapottal.
+- A sikeresen letöltött elemek állapota `completed`-re módosul a plan fájlban.
+- Ha indításkor már létezik a plan fájl, a script választási lehetőséget kínál fel:
+  - Folytatás esetén: csak a `pending` állapotú chateket és projekteket tölti le.
+  - Újrakezdés esetén: törli a régi plan fájlt, újat hoz létre, és elölről kezdi a letöltést.
+
+---
+
+## Cycle 08 — Inkrementális mentés és rate limiting
 
 **Viselkedés:** A script a ChatGPT-ben lévő utolsó módosítás dátumát összehasonlítja a már létező helyi Markdown fájlok fejlécében lévő dátummal. Csak az új vagy módosult csevegéseket tölti le, a többit átugorja. Az API hívások közé késleltetéseket iktat be a rate limiting elkerülésére, és kezeli az átmeneti hálózati hibákat automatikus újrapróbálkozással.
 
 **Érintett komponensek:**
-- `src/backup.js` (inkrementális logika vezérlése)
-- `src/api-client.js` (throttle és retry mechanizmus)
+- `src/backup.ts` (inkrementális logika vezérlése)
+- `src/api-client.ts` (throttle és retry mechanizmus)
 
-**Előfeltétel:** Cycle 05
+**Előfeltétel:** Cycle 07
 
 **Mock stratégia:** Időzítések és hálózati hibák szimulálása a mock API szerverben.
 
-**Teszt kritérium:** 
+**Teszt kritérium:**
 - Ha nincs változás az API oldalon, a script nem tölt le semmit a meglévő fájlok közül (ezt a konzol logok is megerősítik).
 - Ha egy csevegés frissült, a helyi fájl felülíródik a legújabb verzióval.
 - Az API hívások között garantáltan eltelik a konfigurált minimális várakozási idő.
