@@ -1,30 +1,41 @@
 # ChatGPT Exporter
 
-A Node.js command-line application to automate the structured backup of your ChatGPT conversations and projects.
+Egy Node.js parancssori alkalmazás, amely automatizálja a ChatGPT beszélgetéseid és projektjeid strukturált mentését. Az exporter letölti az összes privát beszélgetést és a munkaterületedhez tartozó projekteket is strukturált formában, az összes kapcsolódó csatolmánnyal, képpel és a projekt leírásával (instructions) együtt.
 
-## Features
+## Funkciók
 
-- **Session Management**: Detects existing sessions, reuse browser tokens, and logs in automatically.
-- **Interactive Login**: Falls back to interactive browser window if the session has expired or is missing.
-- **Personal Chat Export**: Fetches all active personal chats, sanitizes filenames, and converts them to formatted Markdown files with YAML frontmatter.
-- **Project Export**: Downloads Team workspace projects, organizes chats into project directories, downloads attachments (images, PDFs, documents) with relative Markdown links, and exports project instructions/descriptions to a `000-project-description.md` file in each project root.
-- **Backup Rotation**: Automatically archives previous exports to a timestamped backup directory to prevent data loss.
-- **Customizable configuration**: Configure backup directories and limits via a simple configuration file.
+- **Munkamenet-kezelés**: Észleli a meglévő bejelentkezési sessiont, újrahasználja a böngésző tokeneket és automatikusan betölti őket.
+- **Interaktív bejelentkezés**: Ha lejárt vagy hiányzik a munkamenet, megnyit egy interaktív böngészőablakot a bejelentkezéshez.
+- **Személyes beszélgetések mentése**: Letölti az összes aktív személyes beszélgetést, megtisztítja a fájlneveket és YAML frontmatterrel ellátott Markdown fájlokká alakítja őket.
+- **Projekt export**: Letölti a Team munkaterület projektjeit, a beszélgetéseket külön projekt-könyvtárakba rendezi, letölti a csatolmányokat (képeket, PDF-eket, dokumentumokat) relatív Markdown linkekkel, és elmenti a projekt leírását `000-project-description.md` fájlként.
+- **Mentések rotálása**: Automatikusan archiválja a korábbi mentéseket egy időbélyeggel ellátott biztonsági másolat mappába az adatvesztés elkerülése érdekében.
 
-## Installation
+## Telepítés
 
-1. Install dependencies:
+1. Telepítsd a függőségeket:
    ```bash
    npm install
    ```
-2. Download Chromium browser for Playwright:
+2. Telepítsd a Chromium böngészőt a Playwright-hoz:
    ```bash
    npx playwright install chromium
    ```
 
-## Configuration
+## Használat
 
-Settings are managed in `config.json` at the root directory:
+Indítsd el a mentési folyamatot:
+```bash
+npm start
+```
+
+**Fontos bejelentkezési információk az induláskor:**
+- Az első indításkor (vagy ha a korábbi munkamenet lejárt) megnyílik egy nem-headless (látható) böngészőablak.
+- Ebben az ablakban végezd el a normál bejelentkezést, és **mindenképp válaszd ki a céges ChatGPT fiókodat/munkaterületedet (workspace)**.
+- Miután sikeresen bejelentkeztél és a munkaterület betöltődött, a böngészőablak **automatikusan be fog záródni**, és a háttérben elindul a letöltés.
+
+## Konfiguráció
+
+A beállításokat a gyökérkönyvtárban található `config.json` fájl tartalmazza:
 
 ```json
 {
@@ -35,26 +46,29 @@ Settings are managed in `config.json` at the root directory:
 }
 ```
 
-- `backupDir`: Directory path where chat exports will be stored.
-- `maxChats`: Maximum number of chats to backup (set to `null` for unlimited).
-- `headless`: Run browser in headless mode for background validation.
-- `authStatePath`: Path to save/load browser session state.
+- `backupDir`: A mappa elérési útja, ahová a mentések kerülni fognak.
+- `maxChats`: A menteni kívánt beszélgetések maximális száma (korlátlan mentéshez állítsd `null`-ra).
+- `headless`: `true` esetén a böngésző a háttérben fut (az interaktív bejelentkezést kivéve).
+- `authStatePath`: A mentett böngésző-munkamenet (session) állapotának elérési útja.
 
-## Usage
+> [!NOTE]
+> A konfigurációs beállítások **alapértelmezetten jók úgy, ahogy vannak**, nem szükséges hozzányúlni vagy módosítani őket, hacsak nem szeretnél egyedi mentési mappát vagy korlátokat beállítani.
 
-Start the exporter:
-```bash
-npm start
-```
+## Tesztek Futtatása
 
-## Running Tests
-
-Run all unit and E2E tests:
+Minden egység- és E2E teszt futtatása:
 ```bash
 npm test
 ```
 
-Verify TypeScript types:
+TypeScript típusellenőrzés futtatása:
 ```bash
 npm run typecheck
 ```
+
+## Működési sajátosságok és korlátok
+
+- **Véletlenszerű várakozás**: A letöltések között a program véletlenszerű időközönként várakozik. Ez azért szükséges, hogy a ChatGPT szerverei ne érzékeljék a letöltést bot-tevékenységnek, ami a fiók kitiltásához vezethetne.
+- **Rátalimit kezelése (429-es hiba)**: Ha a letöltés során belefutunk a ChatGPT API 429-es kvóta limitjébe, a script exponenciális visszalépést (exponential backoff) alkalmaz, azaz egyre hosszabb ideig várakozik az újabb próbálkozás előtt.
+- **Nem-determinisztikus API és hibás képek**: A ChatGPT működése nem-determinisztikus. Előfordulhat, hogy bizonyos régebbi fájlokat vagy képeket maga a ChatGPT webes felülete sem képes már megjeleníteni a csevegési előzményekben (mert lejárt a letöltési linkjük vagy törlődtek az OpenAI szervereiről). Ilyen esetben az exporter sem fogja tudni letölteni ezeket a fájlokat, de a letöltési kísérlet hibáját naplózza, és átugorja az adott fájlt.
+- **Best Effort alapú mentés**: Az exporter "best effort" (legjobb törekvés) jelleggel működik. A ChatGPT belső API-ja rendkívül hektikus és gyakran változik, ezért nem garantálható, hogy minden egyes történelmi csatolmány 100%-osan letölthető lesz, de a beszélgetések szöveges tartalma és a letölthető adatok nagy része sikeresen mentésre kerül.
