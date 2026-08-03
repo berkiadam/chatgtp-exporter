@@ -15,6 +15,7 @@ import {
   saveMarkdownChat,
   backupExistingProjects,
   saveProjectMarkdownChat,
+  saveProjectDescription,
   getAttachmentPath,
   checkFileExists,
   saveAttachmentBinary
@@ -186,7 +187,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
   await backupExistingProjects(config.backupDir);
 
   // Collect all projects
-  const projects: Array<{ id: string; name: string; folder: string }> = [];
+  const projects: Array<{ id: string; name: string; folder: string; instructions: string }> = [];
   const nameCounts: Record<string, number> = {};
 
   let hasMoreProjects = true;
@@ -200,16 +201,16 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       if (
         err.message.includes('422') ||
         err.message.includes('404') ||
-        err.message.includes('400')
+        err.message.includes('400') ||
+        err.message.includes('403') ||
+        err.message.includes('Forbidden')
       ) {
         console.log(`\nA projektek lekérdezése nem támogatott ezen a fiókon (${err.message}). Feltételezzük, hogy egyéni (Personal) fiókról van szó. Projekt-export kihagyva.`);
         return savedProjectChatIds;
       }
       if (
         err.message.includes('401') ||
-        err.message.includes('403') ||
-        err.message.includes('Unauthorized') ||
-        err.message.includes('Forbidden')
+        err.message.includes('Unauthorized')
       ) {
         throw err;
       }
@@ -227,6 +228,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       const gizmo = item.resource?.gizmo || item.gizmo?.gizmo || item.gizmo;
       const id = gizmo?.id || item.id;
       const name = gizmo?.display?.name || item.name || 'Untitled Project';
+      const instructions = gizmo?.instructions || '';
       if (!id) continue;
 
       const normalized = sanitizeFilename(name)
@@ -234,7 +236,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
 
-      projects.push({ id, name, folder: normalized });
+      projects.push({ id, name, folder: normalized, instructions });
       nameCounts[normalized] = (nameCounts[normalized] || 0) + 1;
     }
 
@@ -253,17 +255,29 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     return { ...p, folder };
   });
 
-  console.log(`Talált projektek száma: ${finalProjects.length}`);
-  if (finalProjects.length > 0) {
+  let projectsToProcess = finalProjects;
+  if (process.env.EXPORT_TEST_LIMIT === 'true') {
+    projectsToProcess = finalProjects.filter(p => p.name.toLowerCase().includes('rangerover'));
+    console.log(`[TEST LIMIT] Filtering projects to only: ${projectsToProcess.map(p => p.name).join(', ')}`);
+  }
+
+  console.log(`Talált projektek száma: ${projectsToProcess.length}`);
+  if (projectsToProcess.length > 0) {
     console.log('Projektek listája:');
-    for (const project of finalProjects) {
+    for (const project of projectsToProcess) {
       console.log(`  - ${project.name}`);
     }
   }
 
   // Export chats for each project
-  for (let pIdx = 0; pIdx < finalProjects.length; pIdx++) {
-    const project = finalProjects[pIdx];
+  for (let pIdx = 0; pIdx < projectsToProcess.length; pIdx++) {
+    const project = projectsToProcess[pIdx];
+    
+    // Save project description if exists
+    if (project.instructions && project.instructions.trim()) {
+      await saveProjectDescription(config.backupDir, project.folder, project.instructions);
+    }
+
     const conversations = [];
     let hasMoreConvs = true;
     let convCursor: string | undefined = undefined;
@@ -310,8 +324,15 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
       }
     }
 
+    let conversationsToProcess = conversations;
+    if (process.env.EXPORT_TEST_LIMIT === 'true') {
+      const target = conversations.find(c => c.title && c.title.includes('Projekt indító dokumentumok'));
+      conversationsToProcess = target ? [target] : conversations.slice(0, 1);
+      console.log(`\n[TEST LIMIT] Filtering conversations to only: ${conversationsToProcess.map(c => c.title).join(', ')}`);
+    }
+
     let savedInProject = 0;
-    const total = conversations.length;
+    const total = conversationsToProcess.length;
 
     const projectAttachmentsDir = path.resolve(config.backupDir, 'projects', project.folder, 'attachments');
     const existingFilenames = getExistingAttachmentFilenames(projectAttachmentsDir);
@@ -321,7 +342,7 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     process.stdout.write(`\rsaving project: ${project.name} 0/${total}`);
 
     for (let i = 0; i < total; i++) {
-      const item = conversations[i];
+      const item = conversationsToProcess[i];
       if (i > 0) {
         const delay = getRandomDelayMs();
         if (delay > 0) {

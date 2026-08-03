@@ -7,7 +7,10 @@ const sessionCache = new WeakMap<object, { accessToken: string; accountId: strin
 
 async function getSession(page: Page): Promise<{ accessToken: string; accountId: string }> {
   if (sessionCache.has(page)) {
-    return sessionCache.get(page)!;
+    const cached = sessionCache.get(page)!;
+    if (cached.accessToken && cached.accountId) {
+      return cached;
+    }
   }
   const result = await page.evaluate(async () => {
     try {
@@ -22,7 +25,9 @@ async function getSession(page: Page): Promise<{ accessToken: string; accountId:
     } catch {}
     return { accessToken: '', accountId: '' };
   });
-  sessionCache.set(page, result);
+  if (result.accessToken && result.accountId) {
+    sessionCache.set(page, result);
+  }
   return result;
 }
 

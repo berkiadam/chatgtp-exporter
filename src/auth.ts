@@ -133,6 +133,11 @@ export async function runInteractiveLogin(authStatePath: string, timeoutMs: numb
 
         // If session is active, save state and return
         if (session && session.user) {
+          const waitMs = typeof process !== 'undefined' && process.env.VITEST ? 1 : 5000;
+          if (waitMs > 1) {
+            console.log(`Sikeres bejelentkezés észlelve. Várakozás a munkaterület adatok betöltésére (${waitMs / 1000} mp)...`);
+          }
+          await new Promise(resolve => setTimeout(resolve, waitMs));
           await context.storageState({ path: authStatePath });
           console.log(`Sikeres bejelentkezés! Munkamenet elmentve ide: ${authStatePath}`);
           return;
@@ -182,6 +187,28 @@ export async function launchAuthenticatedBrowser(config: AuthConfig): Promise<{ 
 
     // Navigate to ChatGPT origin so that same-origin requests (such as API fetch) have correct context and cookies loaded
     await page.goto('https://chatgpt.com/');
+
+    // Wait for the session and localStorage to populate (up to 5 seconds)
+    const isTest = typeof process !== 'undefined' && process.env.VITEST;
+    if (!isTest) {
+      for (let i = 0; i < 10; i++) {
+        const hasSession = await page.evaluate(async () => {
+          try {
+            const res = await fetch('/api/auth/session');
+            if (res.status === 200) {
+              const s = await res.json();
+              const activeAccount = window.localStorage.getItem('_account');
+              return !!s.user && !!activeAccount;
+            }
+          } catch {}
+          return false;
+        }).catch(() => false);
+        if (hasSession) {
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
 
     return { browser, context, page };
   } catch (error) {

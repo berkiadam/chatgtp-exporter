@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { chromium, Browser, BrowserContext, Page } from 'playwright';
-import { exportPersonalChats } from '../../src/backup.js';
+import { exportPersonalChats, exportProjects } from '../../src/backup.js';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -488,4 +488,198 @@ describe('Backup Coordinator Integration Tests', () => {
     // Caching check: download URL hit count should still be 1 (skipped second download!)
     expect(downloadUrlHitCount).toBe(1);
   });
+
+  it('TC-06-01: exportProjects - should export project description if instructions are present', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: null,
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    // Mock projects page with instructions and without
+    await page.route(/.*backend-api\/gizmos\/snorlax\/sidebar.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              gizmo: {
+                gizmo: {
+                  id: 'g-p-bmw320',
+                  instructions: 'Ide jönnek a projekt beállítások ',
+                  display: { name: 'BMW-320' }
+                }
+              }
+            },
+            {
+              gizmo: {
+                gizmo: {
+                  id: 'g-p-empty',
+                  instructions: '',
+                  display: { name: 'Empty-Project' }
+                }
+              }
+            }
+          ]
+        })
+      });
+    });
+
+    // Mock project conversations page (empty list to keep it fast)
+    await page.route(/.*backend-api\/gizmos\/g-p-bmw320\/conversations.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] })
+      });
+    });
+    await page.route(/.*backend-api\/gizmos\/g-p-empty\/conversations.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] })
+      });
+    });
+
+    // Run exportProjects
+    const savedIds = await exportProjects(config, page);
+    expect(savedIds).toBeInstanceOf(Set);
+
+    // Verify BMW-320 description file exists
+    const descPath = path.join(tempBackupDir, 'projects', 'bmw-320', '000-project-description.md');
+    expect(fs.existsSync(descPath)).toBe(true);
+    expect(fs.readFileSync(descPath, 'utf8')).toBe('Ide jönnek a projekt beállítások ');
+
+    // Verify Empty-Project has NO description file
+    const emptyDescPath = path.join(tempBackupDir, 'projects', 'empty-project', '000-project-description.md');
+    expect(fs.existsSync(emptyDescPath)).toBe(false);
+  });
+
+  it('TC-06-02: should successfully clean file-service:// scheme and download attachment', async () => {
+    const config = {
+      backupDir: tempBackupDir,
+      maxChats: null,
+      headless: true,
+      authStatePath: './auth_state.json'
+    };
+
+    // Mock projects page with RangeRoverL320 project
+    await page.route(/.*backend-api\/gizmos\/snorlax\/sidebar.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              gizmo: {
+                gizmo: {
+                  id: 'g-p-rr320',
+                  instructions: 'Range Rover project',
+                  display: { name: 'RangeRoverL320' }
+                }
+              }
+            }
+          ]
+        })
+      });
+    });
+
+    // Mock project conversations page with one chat containing a file-service:// image
+    const mockChatData = {
+      id: 'chat-fileservice',
+      title: 'FileService Test Chat',
+      current_node: 'node-1',
+      default_model_slug: 'gpt-4o',
+      create_time: 1700000000,
+      mapping: {
+        'node-1': {
+          id: 'node-1',
+          parent: null,
+          message: {
+            id: 'msg-1',
+            author: { role: 'user' },
+            content: {
+              parts: [
+                'Here is the image: ',
+                {
+                  content_type: 'image_asset_pointer',
+                  asset_pointer: 'file-service://file-FT4ZhTaQW8o8oqCaUC8Rcc'
+                }
+              ]
+            },
+            metadata: {
+              attachments: [
+                {
+                  id: 'file-service://file-FT4ZhTaQW8o8oqCaUC8Rcc',
+                  name: 'FT4ZhTaQW8o8oqCaUC8Rcc.png',
+                  mime_type: 'image/png'
+                }
+              ]
+            },
+            create_time: 1700000000
+          }
+        }
+      }
+    };
+
+    await page.route(/.*backend-api\/gizmos\/g-p-rr320\/conversations.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            { id: 'chat-fileservice', title: 'FileService Test Chat', create_time: 1700000000 }
+          ]
+        })
+      });
+    });
+
+    await page.route(/.*backend-api\/conversation\/chat-fileservice$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockChatData)
+      });
+    });
+
+    // Mock the download API with the STRIPPED file ID
+    let downloadApiHit = false;
+    await page.route(/.*backend-api\/files\/download\/file-FT4ZhTaQW8o8oqCaUC8Rcc/, async (route) => {
+      downloadApiHit = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          download_url: 'https://example.com/download/file-FT4ZhTaQW8o8oqCaUC8Rcc',
+          file_name: 'FT4ZhTaQW8o8oqCaUC8Rcc.png',
+          mime_type: 'image/png'
+        })
+      });
+    });
+
+    // Mock the S3 file content download
+    await page.route('https://example.com/download/file-FT4ZhTaQW8o8oqCaUC8Rcc', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: Buffer.from('mock-image-bytes')
+      });
+    });
+
+    // Run exportProjects
+    const savedIds = await exportProjects(config, page);
+    expect(savedIds.has('chat-fileservice')).toBe(true);
+
+    // Verify download hit was made with the stripped ID
+    expect(downloadApiHit).toBe(true);
+
+    // Verify local image file exists and contains correct data
+    const attachmentPath = path.join(tempBackupDir, 'projects', 'rangeroverl320', 'attachments', '001-FT4ZhTaQW8o8oqCaUC8Rcc.png');
+    expect(fs.existsSync(attachmentPath)).toBe(true);
+    expect(fs.readFileSync(attachmentPath, 'utf8')).toBe('mock-image-bytes');
+  });
 });
+
+

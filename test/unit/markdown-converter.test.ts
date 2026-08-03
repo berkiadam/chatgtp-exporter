@@ -129,6 +129,74 @@ describe('Markdown Converter Unit Tests', () => {
       expect(markdown).toContain('### ChatGPT\nAssistant answer');
     });
 
+    it('TC-03-02b: should filter out file_search / context_stuff tool messages but keep other tools with image_asset_pointer', () => {
+      const mockConversation = {
+        id: 'conv-1',
+        title: 'Tool Filtering Chat',
+        current_node: 'node-4',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'user' },
+              content: { parts: ['User question'] },
+              create_time: 1700000000
+            }
+          },
+          'node-2': {
+            id: 'node-2',
+            parent: 'node-1',
+            message: {
+              id: 'msg-2',
+              author: { role: 'tool', name: 'file_search' },
+              content: {
+                parts: [
+                  'Make sure to include `【message_idx†source】` markers to provide citations based on this file',
+                  { content_type: 'image_asset_pointer', asset_pointer: 'file-1' }
+                ]
+              },
+              metadata: { command: 'context_stuff' },
+              create_time: 1700000001
+            }
+          },
+          'node-3': {
+            id: 'node-3',
+            parent: 'node-2',
+            message: {
+              id: 'msg-3',
+              author: { role: 'tool', name: 'dalle' },
+              content: {
+                parts: [
+                  { content_type: 'image_asset_pointer', asset_pointer: 'file-dalle' }
+                ]
+              },
+              create_time: 1700000002
+            }
+          },
+          'node-4': {
+            id: 'node-4',
+            parent: 'node-3',
+            message: {
+              id: 'msg-4',
+              author: { role: 'assistant' },
+              content: { parts: ['Assistant answer'] },
+              create_time: 1700000003
+            }
+          }
+        }
+      };
+
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', new Set());
+      const markdown = result.markdown;
+      expect(markdown).not.toContain('Make sure to include');
+      expect(markdown).toContain('### Felhasználó\nUser question');
+      expect(markdown).toContain('### ChatGPT\nAssistant answer');
+      expect(result.attachments.some(a => a.id === 'file-dalle')).toBe(true);
+      expect(result.attachments.some(a => a.id === 'file-1')).toBe(false);
+    });
+
     it('TC-03-03: should determine model from default_model_slug, fallback to assistant message metadata, or return "unknown"', () => {
       // 1. default_model_slug exists
       const mock1 = {
@@ -535,6 +603,34 @@ describe('Markdown Converter Unit Tests', () => {
           filename: '001-elemek-listaja.png'
         }
       ]);
+    });
+
+    it('TC-03-02c: should automatically close any unclosed fenced code blocks at the end of a message', () => {
+      const mockConversation = {
+        id: 'conv-1',
+        title: 'Unclosed Code Block Chat',
+        current_node: 'node-1',
+        mapping: {
+          'node-1': {
+            id: 'node-1',
+            parent: null,
+            message: {
+              id: 'msg-1',
+              author: { role: 'assistant' },
+              content: {
+                parts: [
+                  'Here is some code:\n```javascript\nconst x = 5;\n'
+                ]
+              },
+              create_time: 1700000000
+            }
+          }
+        }
+      };
+
+      const result = convertToMarkdown(mockConversation, '2026-07-24 14:00', '001', new Set());
+      const markdown = result.markdown;
+      expect(markdown).toContain('Here is some code:\n```javascript\nconst x = 5;\n\n```');
     });
   });
 });

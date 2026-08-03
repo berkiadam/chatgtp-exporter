@@ -40,10 +40,14 @@ export async function main() {
       
       try {
         const projectChatIds = await exportProjects(config, page);
-        const summary = await exportPersonalChats(config, page, projectChatIds);
-        console.log(`Mentett chatek száma: ${summary.saved}`);
-        console.log(`Sikertelen chatek száma: ${summary.failed}`);
-        console.log(`Összesen listázott chatek száma: ${summary.listed}`);
+        if (process.env.EXPORT_TEST_LIMIT === 'true') {
+          console.log('[TEST LIMIT] EXPORT_TEST_LIMIT is active. Skipping personal chats export.');
+        } else {
+          const summary = await exportPersonalChats(config, page, projectChatIds);
+          console.log(`Mentett chatek száma: ${summary.saved}`);
+          console.log(`Sikertelen chatek száma: ${summary.failed}`);
+          console.log(`Összesen listázott chatek száma: ${summary.listed}`);
+        }
         success = true;
       } catch (err: any) {
         // If an authentication error occurs (401/403), remove session and retry

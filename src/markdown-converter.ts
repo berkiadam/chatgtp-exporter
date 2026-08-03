@@ -89,6 +89,11 @@ export function convertToMarkdown(
     const role = node.message?.author?.role;
     if (role === 'user' || role === 'assistant') return true;
     if (role === 'tool') {
+      const name = node.message?.author?.name;
+      const command = node.message?.metadata?.command;
+      if (name === 'file_search' || name === 'myfiles_browser' || command === 'context_stuff') {
+        return false;
+      }
       const parts = node.message?.content?.parts || [];
       return parts.some((part: any) => part && typeof part === 'object' && part.content_type === 'image_asset_pointer');
     }
@@ -215,13 +220,22 @@ export function convertToMarkdown(
           assetId = part.asset_pointer || part.id;
         }
 
-        if (assetId && assetId.startsWith('sediment://')) {
-          assetId = assetId.slice(11); // Length of 'sediment://' is 11
+        if (assetId) {
+          if (assetId.startsWith('sediment://')) {
+            assetId = assetId.slice(11);
+          } else if (assetId.startsWith('file-service://')) {
+            assetId = assetId.slice(15);
+          }
         }
 
         const message = node.message;
         const attachmentMeta = assetId ? message.metadata?.attachments?.find((att: any) => {
-          const cleanAttId = att.id && att.id.startsWith('sediment://') ? att.id.slice(11) : att.id;
+          let cleanAttId = att.id || '';
+          if (cleanAttId.startsWith('sediment://')) {
+            cleanAttId = cleanAttId.slice(11);
+          } else if (cleanAttId.startsWith('file-service://')) {
+            cleanAttId = cleanAttId.slice(15);
+          }
           return cleanAttId === assetId;
         }) : undefined;
 
@@ -263,7 +277,12 @@ export function convertToMarkdown(
     const extraAttachmentLines: string[] = [];
     for (const att of rawAttachments) {
       if (!att || !att.id) continue;
-      const cleanId = att.id.startsWith('sediment://') ? att.id.slice(11) : att.id;
+      let cleanId = att.id;
+      if (cleanId.startsWith('sediment://')) {
+        cleanId = cleanId.slice(11);
+      } else if (cleanId.startsWith('file-service://')) {
+        cleanId = cleanId.slice(15);
+      }
       if (attachmentsList.some(a => a.id === cleanId)) continue;
       const { finalFilename, isImage, originalName } = registerAttachment(cleanId, att.name, att.mime_type, false);
       const relativePath = `attachments/${finalFilename}`;
@@ -291,6 +310,14 @@ export function convertToMarkdown(
     // Skip empty messages (e.g. from Canvas updates or empty states)
     if (!contentStr.trim()) {
       return null;
+    }
+
+    // Close any unclosed fenced code blocks in this message
+    const codeBlockRegex = /```/g;
+    const matches = contentStr.match(codeBlockRegex);
+    const count = matches ? matches.length : 0;
+    if (count % 2 !== 0) {
+      contentStr = contentStr + '\n```';
     }
 
     return `### ${roleLabel}\n${contentStr}`;

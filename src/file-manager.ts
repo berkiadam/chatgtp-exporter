@@ -178,3 +178,26 @@ export async function saveProjectMarkdownChat(
   return targetPath;
 }
 
+/**
+ * Saves a project description markdown file under the projects/{projectFolder} directory.
+ */
+export async function saveProjectDescription(
+  backupDir: string,
+  projectFolder: string,
+  content: string
+): Promise<string> {
+  const projectDir = path.resolve(backupDir, 'projects', projectFolder);
+
+  if (!fs.existsSync(projectDir)) {
+    fs.mkdirSync(projectDir, { recursive: true });
+  }
+
+  const filename = '000-project-description.md';
+  const targetPath = path.join(projectDir, filename);
+
+  fs.writeFileSync(targetPath, content, 'utf8');
+
+  return targetPath;
+}
+
+
