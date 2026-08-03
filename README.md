@@ -2,6 +2,10 @@
 
 Egy Node.js parancssori alkalmazás, amely automatizálja a ChatGPT beszélgetéseid és projektjeid strukturált mentését. Az exporter letölti az összes privát beszélgetést és a munkaterületedhez tartozó projekteket is strukturált formában, az összes kapcsolódó csatolmánnyal, képpel és a projekt leírásával (instructions) együtt.
 
+> [!WARNING]
+> **Figyelem: Az exportálás nagyon sokáig tarthat!**
+> A letöltési folyamat akár több órát is igénybe vehet, mert az API hívások között kötelező véletlenszerű várakozási időket iktatunk be, hogy elkerüljük a robot-érzékelést és a fiók kitiltását. Kérjük, hagyj elegendő időt a futásnak, és ne szakítsd meg a folyamatot, mert a letöltés jelenleg nem tudja folytatni az előző futás megszakadt pontjától.
+
 ## Funkciók
 
 - **Munkamenet-kezelés**: Észleli a meglévő bejelentkezési sessiont, újrahasználja a böngésző tokeneket és automatikusan betölti őket.
