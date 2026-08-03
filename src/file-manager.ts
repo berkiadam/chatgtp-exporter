@@ -72,8 +72,55 @@ export async function saveMarkdownChat(backupDir: string, index: number, title: 
   
   // Write the markdown content to the file
   fs.writeFileSync(targetPath, content, 'utf8');
-  
+
   return targetPath;
+}
+
+/**
+ * Sanitizes an attachment filename by removing accents, replacing forbidden characters, and trimming.
+ */
+export function sanitizeAttachmentFilename(name: string): string {
+  if (!name) return 'untitled';
+  // Remove diacritical marks (accents)
+  const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // Replace OS forbidden characters with hyphens
+  let sanitized = normalized.replace(/[\\/:*?"<>|!]/g, '-');
+  // Collapse spaces and multiple hyphens
+  sanitized = sanitized.replace(/[\s-]+/g, '-');
+  // Trim hyphens from both ends
+  sanitized = sanitized.replace(/^[-]+|[-]+$/g, '');
+  return sanitized || 'untitled';
+}
+
+/**
+ * Constructs the absolute path for storing an attachment.
+ */
+export function getAttachmentPath(backupDir: string, projectFolder: string | undefined, filename: string): string {
+  if (projectFolder) {
+    return path.resolve(backupDir, 'projects', projectFolder, 'attachments', filename);
+  } else {
+    return path.resolve(backupDir, 'chats', 'attachments', filename);
+  }
+}
+
+/**
+ * Checks if a file exists on the filesystem.
+ */
+export function checkFileExists(filePath: string): boolean {
+  return fs.existsSync(filePath);
+}
+
+/**
+ * Saves binary base64 data to a file on disk, creating directories as needed.
+ */
+export function saveAttachmentBinary(targetPath: string, base64Data: string): void {
+  const dir = path.dirname(targetPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  // Decode base64 string to binary buffer
+  const buffer = Buffer.from(base64Data, 'base64');
+  fs.writeFileSync(targetPath, buffer);
 }
 
 /**

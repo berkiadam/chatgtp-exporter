@@ -1,8 +1,127 @@
 import { Page } from 'playwright';
 import { AuthConfig } from './auth.js';
-import { fetchConversation, fetchConversationsPage, fetchProjectsPage, fetchProjectConversationsPage } from './api-client.js';
+import {
+  fetchConversation,
+  fetchConversationsPage,
+  fetchProjectsPage,
+  fetchProjectConversationsPage,
+  fetchAttachmentDownloadUrl,
+  fetchSandboxDownloadUrl,
+  downloadAttachmentAsBase64
+} from './api-client.js';
 import { convertToMarkdown, sanitizeFilename } from './markdown-converter.js';
-import { backupExistingChats, saveMarkdownChat, backupExistingProjects, saveProjectMarkdownChat } from './file-manager.js';
+import {
+  backupExistingChats,
+  saveMarkdownChat,
+  backupExistingProjects,
+  saveProjectMarkdownChat,
+  getAttachmentPath,
+  checkFileExists,
+  saveAttachmentBinary
+} from './file-manager.js';
+import * as fs from 'fs';
+import * as path from 'path';
+
+/**
+ * Scans the attachment directory and returns a Set of filenames that already exist.
+ */
+function getExistingAttachmentFilenames(dirPath: string): Set<string> {
+  const set = new Set<string>();
+  if (fs.existsSync(dirPath)) {
+    try {
+      const files = fs.readdirSync(dirPath);
+      for (const file of files) {
+        set.add(file);
+      }
+    } catch {}
+  }
+  return set;
+}
+
+/**
+ * Iterates over attachments, checks cache, fetches download URL, downloads base64 content, and saves to disk.
+ */
+async function processAttachments(
+  page: Page,
+  backupDir: string,
+  projectFolder: string | undefined,
+  attachments: Array<{ id: string; originalName: string; mimeType: string; filename: string; sandboxPath?: string; messageId?: string }>,
+  workspaceId?: string,
+  conversationId?: string
+): Promise<void> {
+  const isTest = typeof process !== 'undefined' && process.env.VITEST;
+  
+  for (const att of attachments) {
+    const targetPath = getAttachmentPath(backupDir, projectFolder, att.filename);
+    
+    // Check if attachment already downloaded
+    if (checkFileExists(targetPath)) {
+      console.log(`\n[Skipped] Attachment already exists on disk: ${att.filename}`);
+      continue;
+    }
+    
+    console.log(`\nDownloading attachment: ${att.originalName} (${att.id})...`);
+    
+    // Download with retry mechanism (max 3 attempts, exponential backoff)
+    const maxAttempts = 3;
+    let success = false;
+    let base64Data = '';
+    
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        // Fetch fresh download URL on each attempt in case it expired. Code-interpreter-generated
+        // files (sandbox:/mnt/data/... links) have no plain file_id lookup - they need the
+        // dedicated interpreter/download endpoint, keyed by message id + sandbox path instead.
+        const downloadInfo = att.sandboxPath && att.messageId
+          ? await fetchSandboxDownloadUrl(page, conversationId!, att.messageId, att.sandboxPath, workspaceId)
+          : await fetchAttachmentDownloadUrl(page, att.id, workspaceId, conversationId);
+
+        // Fetch raw binary content in base64
+        // For project library files, downloadInfo.is_library_file is true and we use browser interception
+        base64Data = await downloadAttachmentAsBase64(page, {
+          download_url: downloadInfo.download_url,
+          is_library_file: (downloadInfo as any).is_library_file,
+          file_name: (downloadInfo as any).file_name || att.originalName,
+          conversation_url: (downloadInfo as any).gizmo_id && conversationId
+            ? `/g/${(downloadInfo as any).gizmo_id}/c/${conversationId}`
+            : (downloadInfo as any).conversation_url
+        });
+        success = true;
+        break;
+      } catch (err: any) {
+        // ChatGPT itself denies access to this file (confirmed: its own web UI can't load it
+        // either) - retrying won't help, so skip straight to the next attachment.
+        if (err.message && err.message.includes('403')) {
+          console.warn(`\n[Forbidden] Attachment "${att.originalName}" download failed: ChatGPT denied access (403 Forbidden). Skipping, will not retry.`);
+          break;
+        }
+
+        if (attempt === maxAttempts) {
+          console.warn(`\n[Warning] Failed to download attachment "${att.originalName}" after ${maxAttempts} attempts: ${err.message}`);
+          break;
+        }
+
+        // Exponential backoff delays: 2s, 4s, 8s (minimized to 1ms during Vitest integration runs)
+        const backoffMs = isTest ? 1 : Math.pow(2, attempt) * 1000;
+        console.log(`\nDownload failed. Retrying in ${backoffMs / 1000}s (Attempt ${attempt}/${maxAttempts})...`);
+        await delayWithCountdown(backoffMs, 'Retry in: ');
+      }
+    }
+    
+    if (success && base64Data) {
+      try {
+        saveAttachmentBinary(targetPath, base64Data);
+        console.log(`Attachment saved: ${att.filename}`);
+      } catch (saveErr: any) {
+        console.warn(`\n[Warning] Failed to save attachment to disk: ${saveErr.message}`);
+      }
+      
+      // Jitter delay of 1-2 seconds between downloads (minimized to 1ms in Vitest)
+      const jitterMs = isTest ? 1 : 1000 + Math.random() * 1000;
+      await delayWithCountdown(jitterMs, 'Next download: ');
+    }
+  }
+}
 
 export interface BackupSummary {
   listed: number;
@@ -78,6 +197,14 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     try {
       response = await fetchProjectsPage(page, projectsCursor);
     } catch (err: any) {
+      if (
+        err.message.includes('422') ||
+        err.message.includes('404') ||
+        err.message.includes('400')
+      ) {
+        console.log(`\nA projektek lekérdezése nem támogatott ezen a fiókon (${err.message}). Feltételezzük, hogy egyéni (Personal) fiókról van szó. Projekt-export kihagyva.`);
+        return savedProjectChatIds;
+      }
       if (
         err.message.includes('401') ||
         err.message.includes('403') ||
@@ -186,6 +313,9 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
     let savedInProject = 0;
     const total = conversations.length;
 
+    const projectAttachmentsDir = path.resolve(config.backupDir, 'projects', project.folder, 'attachments');
+    const existingFilenames = getExistingAttachmentFilenames(projectAttachmentsDir);
+
     // Show the initial 0/N status line as soon as the project save begins,
     // even if the project has no conversations to save.
     process.stdout.write(`\rsaving project: ${project.name} 0/${total}`);
@@ -205,8 +335,11 @@ export async function exportProjects(config: AuthConfig, page: Page): Promise<Se
         const now = new Date();
         const localTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-        const markdown = convertToMarkdown(chatJson, localTime, project.name);
+        const chatNumber = String(savedInProject + 1).padStart(3, '0');
+        const { markdown, attachments } = convertToMarkdown(chatJson, localTime, chatNumber, existingFilenames, project.name);
         await saveProjectMarkdownChat(config.backupDir, project.folder, savedInProject + 1, item.title || 'Untitled', markdown);
+
+        await processAttachments(page, config.backupDir, project.folder, attachments, item.workspace_id, item.id);
 
         savedProjectChatIds.add(item.id);
         savedInProject++;
@@ -238,6 +371,9 @@ export async function exportPersonalChats(config: AuthConfig, page: Page, projec
   console.log('Starting personal chats export...');
   // First, back up any existing markdown files to a timestamped folder
   await backupExistingChats(config.backupDir);
+
+  const personalAttachmentsDir = path.resolve(config.backupDir, 'chats', 'attachments');
+  const existingFilenames = getExistingAttachmentFilenames(personalAttachmentsDir);
 
   let listed = 0;
   let saved = 0;
@@ -317,10 +453,13 @@ export async function exportPersonalChats(config: AuthConfig, page: Page, projec
         const now = new Date();
         const localTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         
-        const markdown = convertToMarkdown(chatJson, localTime);
+        const chatNumber = String(saved + 1).padStart(3, '0');
+        const { markdown, attachments } = convertToMarkdown(chatJson, localTime, chatNumber, existingFilenames);
         
         // Save the markdown file under index (saved + 1)
         await saveMarkdownChat(config.backupDir, saved + 1, item.title || 'Untitled', markdown);
+
+        await processAttachments(page, config.backupDir, undefined, attachments, item.workspace_id, item.id);
         saved++;
       } catch (err: any) {
         // Propagate authentication errors immediately

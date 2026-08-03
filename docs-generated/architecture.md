@@ -1,4 +1,4 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-04-ig | **Utolsó frissítés:** cycle-04 (2026-07-28)
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-05-ig | **Utolsó frissítés:** cycle-05 (2026-08-03)
 
 # Architektúra — ChatGPT Exporter
 
@@ -19,10 +19,10 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 |---|---|---|
 | **CLI belépési pont** | `src/index.ts` | Konfiguráció betöltése, a mentési folyamat indítása, re-auth loop és statisztika kiírása |
 | **Auth modul** | `src/auth.ts` | Munkamenet-érvényesítés, interaktív bejelentkezés, session mentés, auth böngésző indítás |
-| **API Kliens** | `src/api-client.ts` | A ChatGPT belső API végpontok elérése (conversations page, conversation details, projects page, project conversations page); session token Node.js oldali cachelve |
-| **Markdown Konverter** | `src/markdown-converter.ts` | JSON csevegések Markdown formátumba fordítása és címsanitáció |
-| **Fájlkezelő** | `src/file-manager.ts` | Biztonsági mentések időbélyeges rotálása, fájlmentés sorszámozással (személyes és projekt csevegések) |
-| **Mentési Koordinátor** | `src/backup.ts` | Projekt-export és személyes chat export orkesztrációja; rate-limit throttling (20–35s véletlenszerű), exponenciális backoff retry, session caching, duplikáció-szűrés |
+| **API Kliens** | `src/api-client.ts` | A ChatGPT belső API végpontok elérése (conversations, projects, file downloads); session token Node.js oldali cachelve, bináris base64 konverzió böngészőből |
+| **Markdown Konverter** | `src/markdown-converter.ts` | JSON csevegések Markdown formátumba fordítása, relatív hivatkozások csatolmányokhoz, download queue összeállítása, címsanitáció |
+| **Fájlkezelő** | `src/file-manager.ts` | Biztonsági mentések rotálása, fájlmentés sorszámozással, csatolmány bináris mentése és sanitizálása, caching ellenőrzés (skip) |
+| **Mentési Koordinátor** | `src/backup.ts` | Projekt-export és chat export orkesztrációja, csatolmány-letöltési sor feldolgozása, rate-limit throttling, exponenciális backoff retry, duplikáció-szűrés |
 | **Konfiguráció** | `config.json` | Futási paraméterek (backupDir, maxChats, headless, authStatePath) |
 | **Munkamenet-állapot** | `auth_state.json` | Playwright storageState (sütik + local storage) — gitignore-ban |
 
@@ -39,6 +39,8 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 
 ### `src/api-client.ts`
 - `fetchConversation(page, conversationId, workspaceId?)`: Böngésző kontextusában hívja meg a `/backend-api/conversation/<id>` végpontot. Session token cachelve (Node.js WeakMap).
+- `fetchAttachmentDownloadUrl(page, fileId, workspaceId?)`: Lekéri egy csatolmány letöltési URL-jét a `/backend-api/files/download/{file_id}` végpontról.
+- `downloadAttachmentAsBase64(page, downloadUrl)`: Letölti a bináris fájlt a böngésző kontextusából, és base64 formátumban átadja a Node-nak.
 - `saveConversationJson(backupDir, conversationId, data)`: A nyers adatokat kimenti a `chats/workdir/` könyvtárba.
 - `fetchConversationsPage(page, offset, limit)`: Lekéri a személyes beszélgetések listájának egy lapját a `/backend-api/conversations` végpontról.
 - `fetchProjectsPage(page, cursor?, workspaceId?)`: Lekéri a workspace projektek listájának egy lapját a `/backend-api/gizmos/snorlax/sidebar` végpontról (limit: 100, owned_only: true).
@@ -46,7 +48,7 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 - **Session caching:** minden API függvény a `getSession(page)` helperen keresztül szerzi be a token+accountId párt — Node.js oldali `WeakMap`-ban cachelve, lapnkénti egyszeri lekérdezéssel.
 
 ### `src/markdown-converter.ts`
-- `convertToMarkdown(conversationJson, localSaveTime)`: Kinyeri az aktív ágat a gráfból, kiszűri a user/assistant szerepköröket, lefordítja a tartalmat Markdown-ra (frontmatter, csatolmány-helyőrzők).
+- `convertToMarkdown(conversation, chatNumber, existingFilenames)`: Kinyeri az aktív ágat a gráfból, Markdown-ra fordít. Felismeri a csatolmányokat, relatív hivatkozásokat (`![]()`, `[]()`) illeszt be egyedi fájlnevekkel, és visszaadja a kigenerált formátumot a letöltendő fájlok listájával (`attachments` queue).
 - `sanitizeFilename(title)`: Eltávolítja a tiltott karaktereket a címből, fallbackként "untitled" nevet ad.
 
 ### `src/file-manager.ts`
@@ -54,10 +56,13 @@ A ChatGPT Exporter egy Node.js CLI eszköz, amely TypeScript forrásból (`tsx` 
 - `saveMarkdownChat(backupDir, index, title, content)`: Sorszámozott, sanitizált és ékezetmentesített nevű Markdown fájlként menti a személyes csevegést.
 - `backupExistingProjects(backupDir)`: A projects/ mappában lévő meglévő tartalmakat rotálja a `projects/backup/<timestamp>/` mappába.
 - `saveProjectMarkdownChat(backupDir, projectFolder, index, title, content)`: Projekt-specifikus csevegést ment a `projects/<projektmappa>/` alá.
+- `saveAttachmentBinary(targetPath, base64Data)`: Csatolmány fájl base64-ből történő bináris lemezre mentése, `attachments/` mappa létrehozása.
+- `checkFileExists(filePath)`: Fájl meglétének (cache skip) ellenőrzése.
+- `sanitizeAttachmentFilename(name)`: Csatolmány fájlnév tisztítása és ékezetmentesítése.
 
 ### `src/backup.ts`
-- `exportProjects(config, page)`: Workspace/Team projektek exportálása — projektek listázása, csevegéslista lekérése projektenként, letöltés és mentés throttlinggal. Visszaadja a mentett projekt-chat ID-k halmazát a duplikáció-szűréshez.
-- `exportPersonalChats(config, page, excludeIds?)`: Koordinálja a személyes mentési futást; a projekt-chat ID-kat kizárja. Throttle várakozás: véletlenszerű 20/25/30/35s.
+- `exportProjects(config, page)`: Workspace/Team projektek exportálása — projektek listázása, csevegéslista lekérése projektenként, letöltés és mentés throttlinggal. Visszaadja a mentett projekt-chat ID-k halmazát a duplikáció-szűréshez. Letölti a csatolmányokat cache check (skip), jitter (1-2s) és exponenciális retry backoff bevetésével.
+- `exportPersonalChats(config, page, excludeIds?)`: Koordinálja a személyes mentési futást; a projekt-chat ID-kat kizárja. Throttle várakozás: véletlenszerű 20/25/30/35s. Csatolmányok sorba rendezett letöltése szintén itt zajlik.
 - `fetchConversationWithRetry(page, id, workspaceId?, retries?)`: Exponenciális backoff retry 429 esetén (kezdeti 30s, max 300s, 5 kísérlet); globális backoff állapot (`globalBackoffDelayMs`) session-szintű követéssel.
 - `getRandomDelayMs()`: Véletlenszerű választás [20, 25, 30, 35] másodpercből.
 - `delayWithCountdown(ms, prefix)`: Visszaszámlálást jelenít meg a konzolon (`Next call: Xs...`).

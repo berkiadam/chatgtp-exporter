@@ -1,7 +1,27 @@
-**Gazdája:** doc-sync (08) | **Lefedve:** cycle-04-ig | **Utolsó frissítés:** cycle-04 (2026-07-28)
+**Gazdája:** doc-sync (08) | **Lefedve:** cycle-05-ig | **Utolsó frissítés:** cycle-05 (2026-08-03)
 
 
 # CHANGELOG — ChatGPT Exporter
+
+---
+
+## [cycle-05] — Csatolmányok letöltése és beágyazása (2026-08-03)
+
+### Új funkciók
+
+- **Csatolmány felismerés és Markdown beágyazás** (`src/markdown-converter.ts`):
+  Felismeri az üzenetekhez csatolt képeket és fájlokat (`image_asset_pointer`, `file_asset_pointer`). Relatív hivatkozásokat hoz létre a Markdown fájlban (kép beágyazás `![]()` vagy sima link `[]()`). Elkészíti a csatolmány letöltési sort (queue). Névütközés elkerülésének érdekében egyedi utótagot fűz a fájlnevekhez.
+- **Csatolmány API végpontok** (`src/api-client.ts`):
+  Új hívások a `/backend-api/files/download/{id}` eléréséhez a Playwright kontextuson belül, majd a bináris tartalmak base64 kódolású áthozásához a Node.js futtatókörnyezetbe.
+- **Bináris fájlkezelés és caching** (`src/file-manager.ts`):
+  Letöltött csatolmányok lemezre mentése a megfelelő projekt vagy chat `attachments/` alkönyvtárába sorszámozva és sanitizálva. Beépült egy létezésellenőrzés (cache hit), amivel a már letöltött fájlok letöltését átugorja a script.
+- **Letöltési orchestrator és rate-limit védelem** (`src/backup.ts`):
+  A mentési folyamat során a queue feldolgozása egyesével. Sikertelen letöltés esetén (pl. 429 vagy 404 hálózat) max. 3 exponenciális backoff kísérlet (2s, 4s, 8s). A letöltések között 1-2 másodperces randomizált jitter várakozás került bevezetésre.
+
+### Tesztek
+
+- Szimulált E2E teszt csatolmányos chatek exportjára és cache/skip működésére (`test/e2e/attachments-export.test.ts`).
+- Valós, éles session ellenőrzést vizsgáló E2E/szanitás teszt és script a valós működés ellenőrzésére (`test/e2e/real-session.test.ts`).
 
 ---
 

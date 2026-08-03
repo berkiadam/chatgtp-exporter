@@ -1,5 +1,14 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { backupExistingChats, saveMarkdownChat, backupExistingProjects, saveProjectMarkdownChat } from '../../src/file-manager.js';
+import {
+  backupExistingChats,
+  saveMarkdownChat,
+  backupExistingProjects,
+  saveProjectMarkdownChat,
+  saveAttachmentBinary,
+  checkFileExists,
+  getAttachmentPath,
+  sanitizeAttachmentFilename
+} from '../../src/file-manager.js';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -104,6 +113,35 @@ describe('File Manager Unit Tests', () => {
       expect(savedPath).toContain(path.normalize('projects/Project A/001-pro-chat.md'));
       expect(fs.existsSync(savedPath)).toBe(true);
       expect(fs.readFileSync(savedPath, 'utf8')).toBe('Content of project chat');
+    });
+  });
+
+  describe('Attachment download helpers (Cycle 05)', () => {
+    it('TC-05-03: sanitizeAttachmentFilename should clean accents and forbidden chars', () => {
+      expect(sanitizeAttachmentFilename('kép:2026/07?szép.png')).toBe('kep-2026-07-szep.png');
+      expect(sanitizeAttachmentFilename('  my file:name!.txt ')).toBe('my-file-name-.txt');
+      expect(sanitizeAttachmentFilename('')).toBe('untitled');
+    });
+
+    it('getAttachmentPath should construct paths for personal and project chats correctly', () => {
+      const personalPath = getAttachmentPath(tempBackupDir, undefined, '001-photo.jpg');
+      expect(personalPath).toBe(path.resolve(tempBackupDir, 'chats', 'attachments', '001-photo.jpg'));
+
+      const projectPath = getAttachmentPath(tempBackupDir, 'Project-X', '002-doc.pdf');
+      expect(projectPath).toBe(path.resolve(tempBackupDir, 'projects', 'Project-X', 'attachments', '002-doc.pdf'));
+    });
+
+    it('TC-05-05: checkFileExists & saveAttachmentBinary should write base64 binary and verify existence', () => {
+      const targetPath = path.resolve(tempBackupDir, 'chats', 'attachments', 'test-image.png');
+      expect(checkFileExists(targetPath)).toBe(false);
+
+      // Base64 encoding of string "hello world binary"
+      const base64Data = Buffer.from('hello world binary').toString('base64');
+      saveAttachmentBinary(targetPath, base64Data);
+
+      expect(checkFileExists(targetPath)).toBe(true);
+      const savedContent = fs.readFileSync(targetPath, 'utf8');
+      expect(savedContent).toBe('hello world binary');
     });
   });
 });
